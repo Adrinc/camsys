@@ -1,0 +1,64 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+*.md
+docs/
+documentation/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+bin/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Generated code (se genera en build)
+internal/db/generated/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+*.local
+
+# Logs
+*.log
+logs/
+
+# Testing
+coverage.out
+*.test
+test/
+
+# Dependencies (se descargan en build)
+vendor/
+
+# Docker
+docker-compose*.yml
+Dockerfile*
+.dockerignore
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+
+# Scripts (opcional, depende si los necesitas en imagen)
+scripts/
+
+# Migrations (se copian explícitamente si es necesario)
+# migrations/

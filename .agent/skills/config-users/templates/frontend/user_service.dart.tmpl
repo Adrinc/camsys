@@ -1,0 +1,140 @@
+// ============================================================
+// Servicio de Usuarios - Flutter
+// Skill: config-users
+// Archivo: lib/features/users/services/user_service.dart
+// Variante: full
+// ============================================================
+
+import 'dart:typed_data';
+import '../data/datasources/user_datasource.dart';
+import '../data/models/user_model.dart';
+
+/// Servicio para gestión de usuarios
+/// Capa de abstracción entre la UI y el DataSource
+class UserService {
+  final UserDataSource _dataSource;
+
+  UserService({required UserDataSource dataSource}) : _dataSource = dataSource;
+
+  // ============================================================
+  // CRUD BÁSICO
+  // ============================================================
+
+  /// Obtiene todos los usuarios con paginación
+  Future<List<User>> getAllUsers({int limit = 100, int offset = 0}) async {
+    return await _dataSource.getUsers(limit: limit, offset: offset);
+  }
+
+  /// Obtiene un usuario por ID
+  Future<User> getUser(String userId) async {
+    return await _dataSource.getUser(userId);
+  }
+
+  /// Crea un nuevo usuario
+  Future<User> createUser(CreateUserRequest request) async {
+    return await _dataSource.createUser(request);
+  }
+
+  /// Actualiza un usuario existente
+  Future<User> updateUser(String userId, UpdateUserRequest request) async {
+    return await _dataSource.updateUser(userId, request);
+  }
+
+  /// Desactiva un usuario (soft delete)
+  Future<void> deactivateUser(String userId) async {
+    return await _dataSource.deactivateUser(userId);
+  }
+
+  // ============================================================
+  // GESTIÓN DE ROLES
+  // ============================================================
+
+  /// Obtiene los roles de un usuario
+  Future<List<UserRole>> getUserRoles(String userId) async {
+    return await _dataSource.getUserRoles(userId);
+  }
+
+  /// Asigna un rol a un usuario
+  Future<void> assignRole(String userId, String roleId) async {
+    return await _dataSource.assignRole(userId, roleId);
+  }
+
+  /// Remueve un rol de un usuario
+  Future<void> removeRole(String userId, String roleId) async {
+    return await _dataSource.removeRole(userId, roleId);
+  }
+
+  // ============================================================
+  // GESTIÓN DE CONTRASEÑA
+  // ============================================================
+
+  /// Actualiza la contraseña de un usuario
+  Future<void> changePassword(String userId, String newPassword) async {
+    return await _dataSource.changePassword(userId, newPassword);
+  }
+
+  // ============================================================
+  // GESTIÓN DE AVATAR
+  // ============================================================
+
+  /// Sube avatar y devuelve usuario actualizado
+  Future<User> uploadUserAvatar(
+    String userId,
+    Uint8List bytes,
+    String fileName, {
+    String? contentType,
+  }) async {
+    return _dataSource.uploadAvatar(
+      userId,
+      bytes,
+      fileName,
+      contentType: contentType,
+    );
+  }
+
+  /// Elimina avatar del usuario
+  Future<void> deleteUserAvatar(String userId) async {
+    return _dataSource.deleteAvatar(userId);
+  }
+
+  // ============================================================
+  // ESTADÍSTICAS
+  // ============================================================
+
+  /// Calcula estadísticas de usuarios
+  Future<UserStats> getUserStats() async {
+    final users = await getAllUsers(limit: 10000);
+    return UserStats.fromUsers(users);
+  }
+
+  /// Buscar usuarios por término
+  Future<List<User>> searchUsers(String query, {int limit = 20}) async {
+    final allUsers = await getAllUsers(limit: 1000);
+    
+    final lowerQuery = query.toLowerCase();
+    return allUsers.where((user) {
+      return user.email.toLowerCase().contains(lowerQuery) ||
+          user.firstName.toLowerCase().contains(lowerQuery) ||
+          user.lastName.toLowerCase().contains(lowerQuery) ||
+          user.fullName.toLowerCase().contains(lowerQuery);
+    }).take(limit).toList();
+  }
+
+  /// Filtrar usuarios por estado
+  Future<List<User>> getUsersByStatus({
+    required bool isActive,
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    final users = await getAllUsers(limit: limit, offset: offset);
+    return users.where((u) => u.isActive == isActive).toList();
+  }
+
+  /// Obtener usuarios por rol
+  Future<List<User>> getUsersByRole(String roleName) async {
+    final users = await getAllUsers(limit: 10000);
+    return users.where((u) {
+      return u.roles?.any((r) => r.name == roleName) ?? false;
+    }).toList();
+  }
+}

@@ -1,0 +1,51 @@
+# Binarios
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+dist/
+
+# Código generado por sqlc
+internal/db/generated/
+
+# Archivos de configuración local
+.env
+.env.local
+*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Base de datos local
+*.db
+*.sqlite
+*.sqlite3
+
+# Dependencias
+vendor/
+
+# Build
+build/
+tmp/
+temp/
+
+# Testing
+coverage.out
+*.test
+
+# Migraciones ejecutadas (opcional, depende de tu workflow)
+# migrations/executed/

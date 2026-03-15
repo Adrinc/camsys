@@ -1,0 +1,561 @@
+// ============================================================
+// User Handler - Módulo de Usuarios
+// Skill: config-users
+// Archivo: internal/handlers/users.go
+// Variante: full (con roles, avatares y multi-tenant)
+// ============================================================
+
+package handlers
+
+import (
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
+	"yourproject/internal/database"
+	"yourproject/internal/storage"
+)
+
+// UserHandler maneja las operaciones de usuarios
+type UserHandler struct {
+	db      *pgxpool.Pool
+	queries *database.Queries
+	storage storage.StorageProvider
+}
+
+// NewUserHandler crea una nueva instancia del handler
+func NewUserHandler(db *pgxpool.Pool, queries *database.Queries, storage storage.StorageProvider) *UserHandler {
+	return &UserHandler{
+		db:      db,
+		queries: queries,
+		storage: storage,
+	}
+}
+
+// ============================================================
+// CRUD BÁSICO
+// ============================================================
+
+// ListUsers godoc
+// @Summary List all users
+// @Description Get a paginated list of users
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param limit query int false "Limit" default(20)
+// @Param offset query int false "Offset" default(0)
+// @Success 200 {array} UserResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /users [get]
+// @Security BearerAuth
+func (h *UserHandler) ListUsers(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+
+	// Obtener tenant del contexto (si multi-tenant está habilitado)
+	tenantID, hasTenant := c.Get("tenant_id")
+	isSuperAdmin, _ := c.Get("is_super_admin")
+
+	var users interface{}
+	var err error
+
+	if isSuperAdmin == true || !hasTenant {
+		// Super admin ve todos los usuarios
+		users, err = h.queries.ListAllUsersGlobal(c, database.ListAllUsersGlobalParams{
+			Limit:  int32(limit),
+			Offset: int32(offset),
+		})
+	} else {
+		// Usuario normal ve solo su tenant
+		pgTenantID := toPgUUID(tenantID.(string))
+		users, err = h.queries.ListUsers(c, database.ListUsersParams{
+			TenantID: pgTenantID,
+			Limit:    int32(limit),
+			Offset:   int32(offset),
+		})
+	}
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to list users"})
+		return
+	}
+
+	c.JSON(http.StatusOK, users)
+}
+
+// GetUser godoc
+// @Summary Get user by ID
+// @Description Get detailed information about a user
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID (UUID)"
+// @Success 200 {object} UserResponse
+// @Failure 404 {object} ErrorResponse
+// @Router /users/{id} [get]
+// @Security BearerAuth
+func (h *UserHandler) GetUser(c *gin.Context) {
+	idStr := c.Param("id")
+	pgID := toPgUUID(idStr)
+
+	user, err := h.queries.GetUserByID(c, pgID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, ErrorResponse{Error: "user not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, toUserResponse(user))
+}
+
+// CreateUser godoc
+// @Summary Create a new user
+// @Description Create a new user account
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param user body CreateUserRequest true "User data"
+// @Success 201 {object} UserResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /users [post]
+// @Security BearerAuth
+func (h *UserHandler) CreateUser(c *gin.Context) {
+	var req CreateUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+
+	// Hash password
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to hash password"})
+		return
+	}
+
+	// Determinar tenant_id
+	var tenantID pgtype.UUID
+	if req.TenantID != "" {
+		tenantID = toPgUUID(req.TenantID)
+	}
+
+	user, err := h.queries.CreateUser(c, database.CreateUserParams{
+		TenantID:     tenantID,
+		Email:        req.Email,
+		PasswordHash: string(hash),
+		FirstName:    req.FirstName,
+		LastName:     req.LastName,
+		Phone:        toOptionalString(req.Phone),
+	})
+	if err != nil {
+		if strings.Contains(err.Error(), "duplicate") {
+			c.JSON(http.StatusConflict, ErrorResponse{Error: "email already exists"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to create user"})
+		return
+	}
+
+	// Asignar rol por defecto si se especifica
+	if req.RoleID != "" {
+		h.queries.AssignRoleToUser(c, database.AssignRoleToUserParams{
+			UserID: user.ID,
+			RoleID: toPgUUID(req.RoleID),
+		})
+	}
+
+	c.JSON(http.StatusCreated, toUserResponse(user))
+}
+
+// UpdateUser godoc
+// @Summary Update a user
+// @Description Update user information
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID (UUID)"
+// @Param user body UpdateUserRequest true "User data"
+// @Success 200 {object} UserResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /users/{id} [put]
+// @Security BearerAuth
+func (h *UserHandler) UpdateUser(c *gin.Context) {
+	idStr := c.Param("id")
+	pgID := toPgUUID(idStr)
+
+	var req UpdateUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+
+	user, err := h.queries.UpdateUser(c, database.UpdateUserParams{
+		ID:        pgID,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+		Phone:     toOptionalString(req.Phone),
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to update user"})
+		return
+	}
+
+	c.JSON(http.StatusOK, toUserResponse(user))
+}
+
+// DeactivateUser godoc
+// @Summary Deactivate a user
+// @Description Soft delete a user by deactivating their account
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID (UUID)"
+// @Success 200 {object} MessageResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /users/{id} [delete]
+// @Security BearerAuth
+func (h *UserHandler) DeactivateUser(c *gin.Context) {
+	idStr := c.Param("id")
+	pgID := toPgUUID(idStr)
+
+	if err := h.queries.DeactivateUser(c, pgID); err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to deactivate user"})
+		return
+	}
+
+	c.JSON(http.StatusOK, MessageResponse{Message: "user deactivated"})
+}
+
+// ============================================================
+// GESTIÓN DE ROLES
+// ============================================================
+
+// GetUserRoles godoc
+// @Summary Get user roles
+// @Description Get all roles assigned to a user
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID (UUID)"
+// @Success 200 {array} RoleResponse
+// @Router /users/{id}/roles [get]
+// @Security BearerAuth
+func (h *UserHandler) GetUserRoles(c *gin.Context) {
+	idStr := c.Param("id")
+	pgID := toPgUUID(idStr)
+
+	roles, err := h.queries.GetUserRoles(c, pgID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to get roles"})
+		return
+	}
+
+	c.JSON(http.StatusOK, roles)
+}
+
+// AssignRole godoc
+// @Summary Assign role to user
+// @Description Assign a role to a user
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID (UUID)"
+// @Param role body AssignRoleRequest true "Role assignment"
+// @Success 200 {object} MessageResponse
+// @Router /users/{id}/roles [post]
+// @Security BearerAuth
+func (h *UserHandler) AssignRole(c *gin.Context) {
+	userIDStr := c.Param("id")
+
+	var req AssignRoleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+
+	err := h.queries.AssignRoleToUser(c, database.AssignRoleToUserParams{
+		UserID: toPgUUID(userIDStr),
+		RoleID: toPgUUID(req.RoleID),
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to assign role"})
+		return
+	}
+
+	c.JSON(http.StatusOK, MessageResponse{Message: "role assigned"})
+}
+
+// RemoveRole godoc
+// @Summary Remove role from user
+// @Description Remove a role from a user
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID (UUID)"
+// @Param roleId path string true "Role ID (UUID)"
+// @Success 200 {object} MessageResponse
+// @Router /users/{id}/roles/{roleId} [delete]
+// @Security BearerAuth
+func (h *UserHandler) RemoveRole(c *gin.Context) {
+	userIDStr := c.Param("id")
+	roleIDStr := c.Param("roleId")
+
+	err := h.queries.RemoveRoleFromUser(c, database.RemoveRoleFromUserParams{
+		UserID: toPgUUID(userIDStr),
+		RoleID: toPgUUID(roleIDStr),
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to remove role"})
+		return
+	}
+
+	c.JSON(http.StatusOK, MessageResponse{Message: "role removed"})
+}
+
+// ============================================================
+// GESTIÓN DE CONTRASEÑA
+// ============================================================
+
+// ChangePassword godoc
+// @Summary Change user password
+// @Description Update the password of a user
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID (UUID)"
+// @Param password body ChangePasswordRequest true "Password data"
+// @Success 200 {object} MessageResponse
+// @Router /users/{id}/password [put]
+// @Security BearerAuth
+func (h *UserHandler) ChangePassword(c *gin.Context) {
+	idStr := c.Param("id")
+	pgID := toPgUUID(idStr)
+
+	var req ChangePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+
+	// Hash new password
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to hash password"})
+		return
+	}
+
+	if err := h.queries.UpdatePassword(c, database.UpdatePasswordParams{
+		ID:           pgID,
+		PasswordHash: string(hash),
+	}); err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to update password"})
+		return
+	}
+
+	c.JSON(http.StatusOK, MessageResponse{Message: "password updated"})
+}
+
+// ============================================================
+// GESTIÓN DE AVATAR
+// ============================================================
+
+// UploadAvatar godoc
+// @Summary Upload user avatar
+// @Description Upload a profile image for a user
+// @Tags users
+// @Accept multipart/form-data
+// @Produce json
+// @Param id path string true "User ID (UUID)"
+// @Param avatar formData file true "Avatar image"
+// @Success 200 {object} UserResponse
+// @Router /users/{id}/profile-image [post]
+// @Security BearerAuth
+func (h *UserHandler) UploadAvatar(c *gin.Context) {
+	idStr := c.Param("id")
+	pgID := toPgUUID(idStr)
+
+	// Obtener archivo
+	file, header, err := c.Request.FormFile("avatar")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "avatar file is required"})
+		return
+	}
+	defer file.Close()
+
+	// Validar tipo de archivo
+	contentType := header.Header.Get("Content-Type")
+	if !isValidImageType(contentType) {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid image type"})
+		return
+	}
+
+	// Generar nombre único
+	ext := filepath.Ext(header.Filename)
+	filename := fmt.Sprintf("avatars/%s_%d%s", idStr, time.Now().Unix(), ext)
+
+	// Subir usando storage abstracto
+	url, err := h.storage.Upload(c, filename, file, contentType)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to upload avatar"})
+		return
+	}
+
+	// Actualizar en BD
+	user, err := h.queries.UpdateUserAvatar(c, database.UpdateUserAvatarParams{
+		ID:        pgID,
+		AvatarUrl: &url,
+	})
+	if err != nil {
+		// Cleanup: eliminar archivo subido
+		h.storage.Delete(c, filename)
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to update user"})
+		return
+	}
+
+	c.JSON(http.StatusOK, toUserResponse(user))
+}
+
+// DeleteAvatar godoc
+// @Summary Delete user avatar
+// @Description Remove the profile image for a user
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID (UUID)"
+// @Success 200 {object} UserResponse
+// @Router /users/{id}/profile-image [delete]
+// @Security BearerAuth
+func (h *UserHandler) DeleteAvatar(c *gin.Context) {
+	idStr := c.Param("id")
+	pgID := toPgUUID(idStr)
+
+	// Obtener usuario actual para saber qué archivo eliminar
+	user, err := h.queries.GetUserByID(c, pgID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, ErrorResponse{Error: "user not found"})
+		return
+	}
+
+	// Eliminar del storage si existe
+	if user.AvatarUrl != nil && *user.AvatarUrl != "" {
+		h.storage.Delete(c, *user.AvatarUrl)
+	}
+
+	// Limpiar URL en BD
+	updatedUser, err := h.queries.UpdateUserAvatar(c, database.UpdateUserAvatarParams{
+		ID:        pgID,
+		AvatarUrl: nil,
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to update user"})
+		return
+	}
+
+	c.JSON(http.StatusOK, toUserResponse(updatedUser))
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+
+func toPgUUID(s string) pgtype.UUID {
+	id, _ := uuid.Parse(s)
+	return pgtype.UUID{Bytes: id, Valid: true}
+}
+
+func pgUUIDToString(id pgtype.UUID) string {
+	if !id.Valid {
+		return ""
+	}
+	return uuid.UUID(id.Bytes).String()
+}
+
+func toOptionalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func isValidImageType(contentType string) bool {
+	validTypes := []string{"image/jpeg", "image/png", "image/gif", "image/webp"}
+	for _, t := range validTypes {
+		if contentType == t {
+			return true
+		}
+	}
+	return false
+}
+
+func toUserResponse(u interface{}) UserResponse {
+	// Implementar conversión según el tipo de u
+	// Este es un placeholder - adaptar según la estructura generada por sqlc
+	return UserResponse{}
+}
+
+// ============================================================
+// DTOs
+// ============================================================
+
+type ErrorResponse struct {
+	Error string `json:"error"`
+}
+
+type MessageResponse struct {
+	Message string `json:"message"`
+}
+
+type CreateUserRequest struct {
+	Email     string `json:"email" binding:"required,email"`
+	Password  string `json:"password" binding:"required,min=8"`
+	FirstName string `json:"first_name" binding:"required"`
+	LastName  string `json:"last_name" binding:"required"`
+	Phone     string `json:"phone,omitempty"`
+	TenantID  string `json:"tenant_id,omitempty"`
+	RoleID    string `json:"role_id,omitempty"`
+}
+
+type UpdateUserRequest struct {
+	FirstName string `json:"first_name" binding:"required"`
+	LastName  string `json:"last_name" binding:"required"`
+	Phone     string `json:"phone,omitempty"`
+}
+
+type ChangePasswordRequest struct {
+	NewPassword string `json:"new_password" binding:"required,min=8"`
+}
+
+type AssignRoleRequest struct {
+	RoleID string `json:"role_id" binding:"required"`
+}
+
+type UserResponse struct {
+	ID            string       `json:"id"`
+	TenantID      string       `json:"tenant_id,omitempty"`
+	TenantName    string       `json:"tenant_name,omitempty"`
+	Email         string       `json:"email"`
+	FirstName     string       `json:"first_name"`
+	LastName      string       `json:"last_name"`
+	Phone         *string      `json:"phone,omitempty"`
+	AvatarUrl     *string      `json:"avatar_url,omitempty"`
+	IsActive      bool         `json:"is_active"`
+	EmailVerified bool         `json:"email_verified"`
+	LastLoginAt   *string      `json:"last_login_at,omitempty"`
+	CreatedAt     string       `json:"created_at"`
+	Roles         []RoleOutput `json:"roles,omitempty"`
+}
+
+type RoleOutput struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+}

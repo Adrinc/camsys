@@ -1,0 +1,52 @@
+package config
+
+import (
+	"fmt"
+	"os"
+)
+
+type Config struct {
+	DatabaseURL             string
+	ServerPort              string
+	JWTSecret               string
+	JWTExpiresIn            string
+	Environment             string
+	PocketBaseURL           string
+	PocketBaseToken         string
+	PocketBaseCollection    string
+	PocketBaseAdminEmail    string
+	PocketBaseAdminPassword string
+}
+
+func Load() (*Config, error) {
+	// Cargar desde variables de entorno
+	cfg := &Config{
+		DatabaseURL:             getEnv("DATABASE_URL", ""),
+		ServerPort:              getEnv("SERVER_PORT", "8080"),
+		JWTSecret:               getEnv("JWT_SECRET", ""),
+		JWTExpiresIn:            getEnv("JWT_EXPIRES_IN", "15m"),
+		Environment:             getEnv("SERVER_ENV", "development"),
+		PocketBaseURL:           getEnv("POCKETBASE_URL", "http://127.0.0.1:8090"),
+		PocketBaseToken:         getEnv("POCKETBASE_TOKEN", ""),
+		PocketBaseCollection:    getEnv("POCKETBASE_COLLECTION", "users_avatars"),
+		PocketBaseAdminEmail:    getEnv("POCKETBASE_ADMIN_EMAIL", ""),
+		PocketBaseAdminPassword: getEnv("POCKETBASE_ADMIN_PASSWORD", ""),
+	}
+
+	// Validar configuración requerida
+	if cfg.DatabaseURL == "" {
+		return nil, fmt.Errorf("DATABASE_URL is required")
+	}
+	if cfg.JWTSecret == "" {
+		return nil, fmt.Errorf("JWT_SECRET is required")
+	}
+
+	return cfg, nil
+}
+
+func getEnv(key, defaultValue string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return defaultValue
+}

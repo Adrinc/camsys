@@ -1,0 +1,278 @@
+// ============================================================
+// DataSource de Usuarios - Flutter
+// Skill: config-users
+// Archivo: lib/features/users/data/datasources/user_datasource.dart
+// Variante: full
+// ============================================================
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import '../models/user_model.dart';
+
+/// Interface abstracta para operaciones de usuarios
+/// Permite intercambiar implementaciones (API real, mock, etc.)
+abstract class UserDataSource {
+  /// Obtener lista de usuarios con paginación
+  Future<List<User>> getUsers({int limit = 20, int offset = 0});
+
+  /// Obtener usuario por ID
+  Future<User> getUser(String userId);
+
+  /// Crear nuevo usuario
+  Future<User> createUser(CreateUserRequest request);
+
+  /// Actualizar usuario existente
+  Future<User> updateUser(String userId, UpdateUserRequest request);
+
+  /// Desactivar usuario (soft delete)
+  Future<void> deactivateUser(String userId);
+
+  /// Obtener roles del usuario
+  Future<List<UserRole>> getUserRoles(String userId);
+
+  /// Asignar rol a usuario
+  Future<void> assignRole(String userId, String roleId);
+
+  /// Remover rol de usuario
+  Future<void> removeRole(String userId, String roleId);
+
+  /// Cambiar contraseña del usuario
+  Future<void> changePassword(String userId, String newPassword);
+
+  /// Subir avatar del usuario
+  Future<User> uploadAvatar(
+    String userId,
+    Uint8List bytes,
+    String fileName, {
+    String? contentType,
+  });
+
+  /// Eliminar avatar del usuario
+  Future<void> deleteAvatar(String userId);
+}
+
+/// Implementación con API REST usando Dio
+class UserDataSourceImpl implements UserDataSource {
+  final Dio _dio;
+
+  UserDataSourceImpl({required Dio dio}) : _dio = dio;
+
+  @override
+  Future<List<User>> getUsers({int limit = 20, int offset = 0}) async {
+    try {
+      final response = await _dio.get(
+        '/users',
+        queryParameters: {'limit': limit, 'offset': offset},
+      );
+
+      final List<dynamic> data = response.data;
+      return data.map((json) => User.fromJson(json)).toList();
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to fetch users');
+    }
+  }
+
+  @override
+  Future<User> getUser(String userId) async {
+    try {
+      final response = await _dio.get('/users/$userId');
+      return User.fromJson(response.data);
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to fetch user');
+    }
+  }
+
+  @override
+  Future<User> createUser(CreateUserRequest request) async {
+    try {
+      final response = await _dio.post('/users', data: request.toJson());
+      return User.fromJson(response.data);
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to create user');
+    }
+  }
+
+  @override
+  Future<User> updateUser(String userId, UpdateUserRequest request) async {
+    try {
+      final response = await _dio.put(
+        '/users/$userId',
+        data: request.toJson(),
+      );
+      return User.fromJson(response.data);
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to update user');
+    }
+  }
+
+  @override
+  Future<void> deactivateUser(String userId) async {
+    try {
+      await _dio.delete('/users/$userId');
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to deactivate user');
+    }
+  }
+
+  @override
+  Future<List<UserRole>> getUserRoles(String userId) async {
+    try {
+      final response = await _dio.get('/users/$userId/roles');
+      final List<dynamic> data = response.data;
+      return data.map((json) => UserRole.fromJson(json)).toList();
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to fetch user roles');
+    }
+  }
+
+  @override
+  Future<void> assignRole(String userId, String roleId) async {
+    try {
+      await _dio.post(
+        '/users/$userId/roles',
+        data: {'role_id': roleId},
+      );
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to assign role');
+    }
+  }
+
+  @override
+  Future<void> removeRole(String userId, String roleId) async {
+    try {
+      await _dio.delete('/users/$userId/roles/$roleId');
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to remove role');
+    }
+  }
+
+  @override
+  Future<void> changePassword(String userId, String newPassword) async {
+    try {
+      await _dio.put(
+        '/users/$userId/password',
+        data: {'new_password': newPassword},
+      );
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to change password');
+    }
+  }
+
+  @override
+  Future<User> uploadAvatar(
+    String userId,
+    Uint8List bytes,
+    String fileName, {
+    String? contentType,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'avatar': MultipartFile.fromBytes(
+          bytes,
+          filename: fileName,
+          contentType: contentType != null
+              ? DioMediaType.parse(contentType)
+              : DioMediaType('image', 'jpeg'),
+        ),
+      });
+
+      final response = await _dio.post(
+        '/users/$userId/profile-image',
+        data: formData,
+        options: Options(
+          contentType: 'multipart/form-data',
+        ),
+      );
+
+      return User.fromJson(response.data);
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to upload avatar');
+    }
+  }
+
+  @override
+  Future<void> deleteAvatar(String userId) async {
+    try {
+      await _dio.delete('/users/$userId/profile-image');
+    } on DioException catch (e) {
+      throw _handleError(e, 'Failed to delete avatar');
+    }
+  }
+
+  /// Manejo centralizado de errores
+  Exception _handleError(DioException e, String defaultMessage) {
+    final statusCode = e.response?.statusCode;
+    final data = e.response?.data;
+
+    String message = defaultMessage;
+
+    if (data is Map<String, dynamic>) {
+      message = data['error'] ?? data['message'] ?? defaultMessage;
+    }
+
+    switch (statusCode) {
+      case 400:
+        return BadRequestException(message);
+      case 401:
+        return UnauthorizedException(message);
+      case 403:
+        return ForbiddenException(message);
+      case 404:
+        return NotFoundException(message);
+      case 409:
+        return ConflictException(message);
+      case 500:
+        return ServerException(message);
+      default:
+        return NetworkException(message);
+    }
+  }
+}
+
+// ============================================================
+// EXCEPCIONES PERSONALIZADAS
+// ============================================================
+
+/// Excepción base para errores del DataSource
+abstract class DataSourceException implements Exception {
+  final String message;
+  DataSourceException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Error 400 - Bad Request
+class BadRequestException extends DataSourceException {
+  BadRequestException(super.message);
+}
+
+/// Error 401 - Unauthorized
+class UnauthorizedException extends DataSourceException {
+  UnauthorizedException(super.message);
+}
+
+/// Error 403 - Forbidden
+class ForbiddenException extends DataSourceException {
+  ForbiddenException(super.message);
+}
+
+/// Error 404 - Not Found
+class NotFoundException extends DataSourceException {
+  NotFoundException(super.message);
+}
+
+/// Error 409 - Conflict
+class ConflictException extends DataSourceException {
+  ConflictException(super.message);
+}
+
+/// Error 500 - Server Error
+class ServerException extends DataSourceException {
+  ServerException(super.message);
+}
+
+/// Error de red genérico
+class NetworkException extends DataSourceException {
+  NetworkException(super.message);
+}

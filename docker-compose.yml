@@ -1,0 +1,176 @@
+# docker-compose.yml
+# Stack local para desarrollo de SyMTickets CCTV
+# Servicios: PostgreSQL + Valkey (caché) + NATS (messaging) + PocketBase (multimedia)
+
+version: "3.9"
+
+services:
+  # ============================================
+  # Base de Datos - PostgreSQL 16
+  # ============================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: symtickets-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER:-symtickets}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-symtickets_dev_password}
+      POSTGRES_DB: ${DB_NAME:-symtickets_db}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=es_ES.UTF-8"
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-symtickets}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - symtickets-network
+
+  # ============================================
+  # Migraciones (golang-migrate)
+  # ============================================
+  migrate:
+    image: migrate/migrate:latest
+    container_name: symtickets-migrate
+    command:
+      - "-path=/migrations"
+      - "-database=postgresql://${DB_USER:-symtickets}:${DB_PASSWORD:-symtickets_dev_password}@postgres:5432/${DB_NAME:-symtickets_db}?sslmode=disable"
+      - "up"
+    volumes:
+      - ./migrations:/migrations
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - symtickets-network
+    profiles:
+      - tools
+
+  # ============================================
+  # Caché - Valkey (Open-Source Redis Alternative)
+  # ============================================
+  valkey:
+    image: eqalpha/keydb:latest  # Valkey compatible image
+    container_name: symtickets-valkey
+    ports:
+      - "6379:6379"
+    volumes:
+      - valkey_data:/data
+    command: keydb-server --save 60 1000
+    healthcheck:
+      test: ["CMD", "keydb-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - symtickets-network
+    # Alternativa: si prefieres Redis oficial, descomentar:
+    # image: redis:7-alpine
+    # command: redis-server --appendonly yes
+
+  # ============================================
+  # Messaging & Pub/Sub - NATS Jetstream
+  # ============================================
+  nats:
+    image: nats:latest
+    container_name: symtickets-nats
+    ports:
+      - "4222:4222"    # Client port
+      - "8222:8222"    # Management port
+    command: ["-js", "-sd", "/data"]
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD", "nats", "sub", "-s", "nats://localhost:4222", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - symtickets-network
+
+  # ============================================
+  # Multimedia - PocketBase
+  # ============================================
+  pocketbase:
+    image: ghcr.io/muchobien/pocketbase:latest
+    container_name: symtickets-pocketbase
+    ports:
+      - "8090:8090"
+    volumes:
+      - pocketbase_data:/pb_data
+    environment:
+      POCKETBASE_AUTH_ENABLE: "true"
+      POCKETBASE_ADMIN_URL: "/admin/"
+    command: serve --http=0.0.0.0:8090
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - symtickets-network
+
+  # ============================================
+  # PgAdmin - Interfaz PostgreSQL (Opcional)
+  # ============================================
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: symtickets-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@symtickets.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - symtickets-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+    driver: local
+  valkey_data:
+    driver: local
+  nats_data:
+    driver: local
+  pocketbase_data:
+    driver: local
+  pgadmin_data:
+    driver: local
+
+networks:
+  symtickets-network:
+    driver: bridge
+
+# ============================================
+# INSTRUCCIONES DE USO
+# ============================================
+#
+# 1. Iniciar todos los servicios:
+#    docker-compose up -d
+#
+# 2. Verificar estado:
+#    docker-compose ps
+#
+# 3. Ver logs:
+#    docker-compose logs -f
+#
+# 4. Acceder a servicios:
+#    - PostgreSQL: localhost:5432 (psql -U symtickets -h localhost -d symtickets_db)
+#    - Valkey: localhost:6379 (valkey-cli -h localhost)
+#    - NATS: localhost:4222 (nats-cli -s nats://localhost:4222)
+#    - PgAdmin: http://localhost:5050 (admin@symtickets.local / admin)
+#    - PocketBase: http://localhost:8090 (/admin/)
+#
+# 5. Detener servicios:
+#    docker-compose down
+#
+# 6. Limpiar volúmenes:
+#    docker-compose down -v
+#
+# ============================================

@@ -1,0 +1,286 @@
+-- ============================================================
+-- Queries SQL para sqlc - Módulo de Usuarios
+-- Skill: config-users
+-- Archivo: internal/database/queries/users.sql
+-- ============================================================
+
+-- ============================================================
+-- CRUD BÁSICO DE USUARIOS
+-- ============================================================
+
+-- name: CreateUser :one
+INSERT INTO auth.users (
+    tenant_id,
+    email,
+    password_hash,
+    first_name,
+    last_name,
+    phone
+)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING *;
+
+-- name: GetUserByID :one
+SELECT u.*,
+    t.name AS tenant_name
+FROM auth.users u
+    LEFT JOIN public.tenants t ON u.tenant_id = t.id
+WHERE u.id = $1;
+
+-- name: GetUserByEmail :one
+SELECT u.*,
+    t.name AS tenant_name,
+    t.primary_color as tenant_primary_color,
+    t.secondary_color as tenant_secondary_color,
+    t.settings as tenant_settings
+FROM auth.users u
+    JOIN public.tenants t ON u.tenant_id = t.id
+WHERE u.email = $1
+    AND u.is_active = true
+    AND t.is_active = true;
+
+-- name: ListUsers :many
+-- Lista usuarios con paginación (para un tenant específico)
+SELECT u.*,
+    t.name AS tenant_name,
+    (
+        SELECT COALESCE(
+                json_agg(
+                    json_build_object(
+                        'id', r.id,
+                        'name', r.name,
+                        'description', r.description
+                    )
+                ),
+                '[]'::json
+            )
+        FROM auth.user_roles ur
+            INNER JOIN auth.roles r ON r.id = ur.role_id
+        WHERE ur.user_id = u.id
+    ) AS roles
+FROM auth.users u
+    LEFT JOIN public.tenants t ON u.tenant_id = t.id
+WHERE u.tenant_id = $1
+ORDER BY u.created_at DESC
+LIMIT $2 OFFSET $3;
+
+-- name: ListAllUsersGlobal :many
+-- Lista todos los usuarios (para super admin)
+SELECT u.*,
+    t.name AS tenant_name,
+    (
+        SELECT COALESCE(
+                json_agg(
+                    json_build_object(
+                        'id', r.id,
+                        'name', r.name,
+                        'description', r.description
+                    )
+                ),
+                '[]'::json
+            )
+        FROM auth.user_roles ur
+            INNER JOIN auth.roles r ON r.id = ur.role_id
+        WHERE ur.user_id = u.id
+    ) AS roles
+FROM auth.users u
+    LEFT JOIN public.tenants t ON u.tenant_id = t.id
+ORDER BY t.name, u.created_at DESC
+LIMIT $1 OFFSET $2;
+
+-- name: UpdateUser :one
+UPDATE auth.users
+SET first_name = $2,
+    last_name = $3,
+    phone = $4,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+RETURNING *;
+
+-- name: DeactivateUser :exec
+UPDATE auth.users
+SET is_active = false,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1;
+
+-- name: ActivateUser :exec
+UPDATE auth.users
+SET is_active = true,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1;
+
+-- name: UpdateUserAvatar :one
+UPDATE auth.users
+SET avatar_url = $2,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+RETURNING *;
+
+-- name: UpdateLastLogin :exec
+UPDATE auth.users
+SET last_login_at = CURRENT_TIMESTAMP
+WHERE id = $1;
+
+-- name: UpdatePassword :exec
+UPDATE auth.users
+SET password_hash = $2,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1;
+
+-- name: VerifyUserEmail :exec
+UPDATE auth.users
+SET email_verified = true,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1;
+
+-- ============================================================
+-- GESTIÓN DE ROLES
+-- ============================================================
+
+-- name: ListRoles :many
+SELECT * FROM auth.roles
+ORDER BY is_system DESC, name;
+
+-- name: GetRoleByID :one
+SELECT * FROM auth.roles WHERE id = $1;
+
+-- name: GetRoleByName :one
+SELECT * FROM auth.roles WHERE name = $1;
+
+-- name: CreateRole :one
+INSERT INTO auth.roles (name, description, is_system)
+VALUES ($1, $2, $3)
+RETURNING *;
+
+-- name: UpdateRole :one
+UPDATE auth.roles
+SET name = $2,
+    description = $3
+WHERE id = $1 AND is_system = false
+RETURNING *;
+
+-- name: DeleteRole :exec
+DELETE FROM auth.roles
+WHERE id = $1 AND is_system = false;
+
+-- ============================================================
+-- ASIGNACIÓN DE ROLES A USUARIOS
+-- ============================================================
+
+-- name: GetUserRoles :many
+SELECT r.*
+FROM auth.roles r
+    INNER JOIN auth.user_roles ur ON r.id = ur.role_id
+WHERE ur.user_id = $1;
+
+-- name: AssignRoleToUser :exec
+INSERT INTO auth.user_roles (user_id, role_id)
+VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: RemoveRoleFromUser :exec
+DELETE FROM auth.user_roles
+WHERE user_id = $1
+    AND role_id = $2;
+
+-- name: HasRole :one
+SELECT EXISTS(
+    SELECT 1 FROM auth.user_roles
+    WHERE user_id = $1 AND role_id = $2
+) as has_role;
+
+-- ============================================================
+-- PERMISOS
+-- ============================================================
+
+-- name: ListAllPermissions :many
+SELECT * FROM auth.permissions
+ORDER BY module, code;
+
+-- name: GetPermissionsByRole :many
+SELECT p.*
+FROM auth.permissions p
+    INNER JOIN auth.role_permissions rp ON p.id = rp.permission_id
+WHERE rp.role_id = $1;
+
+-- name: GetUserPermissions :many
+-- Obtiene todos los permisos de un usuario (a través de sus roles)
+SELECT DISTINCT p.*
+FROM auth.permissions p
+    INNER JOIN auth.role_permissions rp ON p.id = rp.permission_id
+    INNER JOIN auth.user_roles ur ON rp.role_id = ur.role_id
+WHERE ur.user_id = $1;
+
+-- name: AssignPermissionToRole :exec
+INSERT INTO auth.role_permissions (role_id, permission_id)
+VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: RemovePermissionFromRole :exec
+DELETE FROM auth.role_permissions
+WHERE role_id = $1
+    AND permission_id = $2;
+
+-- name: HasPermission :one
+-- Verifica si un usuario tiene un permiso específico
+SELECT EXISTS(
+    SELECT 1
+    FROM auth.permissions p
+        INNER JOIN auth.role_permissions rp ON p.id = rp.permission_id
+        INNER JOIN auth.user_roles ur ON rp.role_id = ur.role_id
+    WHERE ur.user_id = $1 AND p.code = $2
+) as has_permission;
+
+-- ============================================================
+-- SESIONES
+-- ============================================================
+
+-- name: CreateSession :one
+INSERT INTO auth.sessions (
+    user_id,
+    tenant_id,
+    token_hash,
+    device_info,
+    ip_address,
+    expires_at
+)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING *;
+
+-- name: GetSessionByToken :one
+SELECT * FROM auth.sessions
+WHERE token_hash = $1
+    AND expires_at > CURRENT_TIMESTAMP
+LIMIT 1;
+
+-- name: DeleteSession :exec
+DELETE FROM auth.sessions
+WHERE id = $1;
+
+-- name: DeleteUserSessions :exec
+DELETE FROM auth.sessions
+WHERE user_id = $1;
+
+-- name: DeleteExpiredSessions :exec
+DELETE FROM auth.sessions
+WHERE expires_at < CURRENT_TIMESTAMP;
+
+-- ============================================================
+-- ESTADÍSTICAS
+-- ============================================================
+
+-- name: CountUsers :one
+SELECT COUNT(*) as total
+FROM auth.users
+WHERE ($1::uuid IS NULL OR tenant_id = $1);
+
+-- name: CountActiveUsers :one
+SELECT COUNT(*) as total
+FROM auth.users
+WHERE is_active = true
+    AND ($1::uuid IS NULL OR tenant_id = $1);
+
+-- name: CountUsersByRole :many
+SELECT r.name as role_name, COUNT(ur.user_id) as count
+FROM auth.roles r
+    LEFT JOIN auth.user_roles ur ON r.id = ur.role_id
+GROUP BY r.id, r.name
+ORDER BY count DESC;

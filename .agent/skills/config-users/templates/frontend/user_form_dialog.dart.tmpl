@@ -1,0 +1,417 @@
+// ============================================================
+// Diálogo de Formulario de Usuario - Flutter
+// Skill: config-users
+// Archivo: lib/features/users/presentation/widgets/user_form_dialog.dart
+// Variante: full
+// ============================================================
+
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import '../../data/models/user_model.dart';
+import '../../services/user_service.dart';
+
+/// Diálogo para crear o editar usuarios
+class UserFormDialog extends StatefulWidget {
+  final UserService userService;
+  final User? user; // null = crear, no null = editar
+
+  const UserFormDialog({
+    super.key,
+    required this.userService,
+    this.user,
+  });
+
+  @override
+  State<UserFormDialog> createState() => _UserFormDialogState();
+}
+
+class _UserFormDialogState extends State<UserFormDialog> {
+  final _formKey = GlobalKey<FormState>();
+  bool _isLoading = false;
+  String? _error;
+
+  // Controladores
+  late final TextEditingController _emailController;
+  late final TextEditingController _firstNameController;
+  late final TextEditingController _lastNameController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _passwordController;
+
+  // Para avatar
+  Uint8List? _avatarBytes;
+  String? _avatarFileName;
+  String? _currentAvatarUrl;
+
+  bool get _isEditing => widget.user != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _emailController = TextEditingController(text: widget.user?.email ?? '');
+    _firstNameController =
+        TextEditingController(text: widget.user?.firstName ?? '');
+    _lastNameController =
+        TextEditingController(text: widget.user?.lastName ?? '');
+    _phoneController = TextEditingController(text: widget.user?.phone ?? '');
+    _passwordController = TextEditingController();
+    _currentAvatarUrl = widget.user?.avatarUrl;
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _phoneController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ============================================================
+                // HEADER
+                // ============================================================
+                Row(
+                  children: [
+                    Icon(
+                      _isEditing ? Icons.edit : Icons.person_add,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _isEditing ? 'Editar Usuario' : 'Nuevo Usuario',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 24),
+
+                // ============================================================
+                // AVATAR
+                // ============================================================
+                Center(
+                  child: GestureDetector(
+                    onTap: _pickAvatar,
+                    child: Stack(
+                      children: [
+                        _buildAvatarPreview(),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: theme.colorScheme.primary,
+                            child: const Icon(
+                              Icons.camera_alt,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // ============================================================
+                // CAMPOS DEL FORMULARIO
+                // ============================================================
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        // Email
+                        TextFormField(
+                          controller: _emailController,
+                          decoration: const InputDecoration(
+                            labelText: 'Email *',
+                            prefixIcon: Icon(Icons.email),
+                            border: OutlineInputBorder(),
+                          ),
+                          keyboardType: TextInputType.emailAddress,
+                          enabled: !_isEditing, // No editar email
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'El email es requerido';
+                            }
+                            if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
+                                .hasMatch(value)) {
+                              return 'Ingrese un email válido';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Nombre y Apellido en fila
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _firstNameController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Nombre *',
+                                  prefixIcon: Icon(Icons.person),
+                                  border: OutlineInputBorder(),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'El nombre es requerido';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _lastNameController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Apellido *',
+                                  border: OutlineInputBorder(),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'El apellido es requerido';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Teléfono
+                        TextFormField(
+                          controller: _phoneController,
+                          decoration: const InputDecoration(
+                            labelText: 'Teléfono',
+                            prefixIcon: Icon(Icons.phone),
+                            border: OutlineInputBorder(),
+                          ),
+                          keyboardType: TextInputType.phone,
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Contraseña (solo al crear)
+                        if (!_isEditing)
+                          TextFormField(
+                            controller: _passwordController,
+                            decoration: const InputDecoration(
+                              labelText: 'Contraseña *',
+                              prefixIcon: Icon(Icons.lock),
+                              border: OutlineInputBorder(),
+                              helperText: 'Mínimo 8 caracteres',
+                            ),
+                            obscureText: true,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'La contraseña es requerida';
+                              }
+                              if (value.length < 8) {
+                                return 'Mínimo 8 caracteres';
+                              }
+                              return null;
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // ============================================================
+                // ERROR MESSAGE
+                // ============================================================
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red.shade200),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error, color: Colors.red),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 24),
+
+                // ============================================================
+                // BOTONES
+                // ============================================================
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      child: const Text('Cancelar'),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton.icon(
+                      onPressed: _isLoading ? null : _handleSubmit,
+                      icon: _isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(_isEditing ? Icons.save : Icons.add),
+                      label: Text(_isEditing ? 'Guardar' : 'Crear'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Construir preview del avatar
+  Widget _buildAvatarPreview() {
+    if (_avatarBytes != null) {
+      return CircleAvatar(
+        radius: 50,
+        backgroundImage: MemoryImage(_avatarBytes!),
+      );
+    }
+
+    if (_currentAvatarUrl != null && _currentAvatarUrl!.isNotEmpty) {
+      return CircleAvatar(
+        radius: 50,
+        backgroundImage: NetworkImage(_currentAvatarUrl!),
+      );
+    }
+
+    return CircleAvatar(
+      radius: 50,
+      backgroundColor: Colors.grey.shade200,
+      child: Icon(
+        Icons.person,
+        size: 50,
+        color: Colors.grey.shade400,
+      ),
+    );
+  }
+
+  /// Seleccionar imagen de avatar
+  Future<void> _pickAvatar() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
+
+      if (result != null && result.files.first.bytes != null) {
+        setState(() {
+          _avatarBytes = result.files.first.bytes;
+          _avatarFileName = result.files.first.name;
+        });
+      }
+    } catch (e) {
+      setState(() => _error = 'Error al seleccionar imagen: $e');
+    }
+  }
+
+  /// Enviar formulario
+  Future<void> _handleSubmit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      User resultUser;
+
+      if (_isEditing) {
+        // Actualizar usuario existente
+        resultUser = await widget.userService.updateUser(
+          widget.user!.id,
+          UpdateUserRequest(
+            firstName: _firstNameController.text.trim(),
+            lastName: _lastNameController.text.trim(),
+            phone: _phoneController.text.trim(),
+          ),
+        );
+      } else {
+        // Crear nuevo usuario
+        resultUser = await widget.userService.createUser(
+          CreateUserRequest(
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+            firstName: _firstNameController.text.trim(),
+            lastName: _lastNameController.text.trim(),
+            phone: _phoneController.text.trim(),
+          ),
+        );
+      }
+
+      // Subir avatar si se seleccionó uno nuevo
+      if (_avatarBytes != null && _avatarFileName != null) {
+        resultUser = await widget.userService.uploadUserAvatar(
+          resultUser.id,
+          _avatarBytes!,
+          _avatarFileName!,
+        );
+      }
+
+      if (mounted) {
+        Navigator.pop(context, resultUser);
+      }
+    } catch (e) {
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+}

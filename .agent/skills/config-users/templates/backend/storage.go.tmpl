@@ -1,0 +1,188 @@
+// ============================================================
+// Storage Provider Interface - Módulo de Usuarios
+// Skill: config-users
+// Archivo: internal/storage/storage.go
+// ============================================================
+
+package storage
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+)
+
+// StorageProvider define la interfaz abstracta para almacenamiento de archivos
+// Permite intercambiar implementaciones (local, S3, GCS, PocketBase, etc.)
+type StorageProvider interface {
+	// Upload sube un archivo y retorna la URL pública
+	Upload(ctx context.Context, filename string, content io.Reader, contentType string) (url string, err error)
+
+	// Delete elimina un archivo por su identificador
+	Delete(ctx context.Context, fileIdentifier string) error
+
+	// GetURL obtiene la URL pública de un archivo
+	GetURL(fileIdentifier string) string
+
+	// Exists verifica si un archivo existe
+	Exists(ctx context.Context, fileIdentifier string) (bool, error)
+}
+
+// Config contiene la configuración del storage
+type Config struct {
+	Provider   string // "local", "s3", "gcs", "pocketbase", "azure"
+	BaseURL    string // URL base pública para acceder a los archivos
+	BasePath   string // Para almacenamiento local
+	Bucket     string // Para cloud storage
+	Region     string // Para AWS S3
+	AccessKey  string // Credenciales
+	SecretKey  string // Credenciales
+	Endpoint   string // Para S3-compatible (MinIO, etc.)
+}
+
+// ============================================================
+// IMPLEMENTACIÓN: Local Storage
+// ============================================================
+
+// LocalStorage implementa almacenamiento en sistema de archivos local
+type LocalStorage struct {
+	basePath string
+	baseURL  string
+}
+
+// NewLocalStorage crea una nueva instancia de LocalStorage
+func NewLocalStorage(basePath, baseURL string) (*LocalStorage, error) {
+	// Crear directorio si no existe
+	if err := os.MkdirAll(basePath, 0755); err != nil {
+		return nil, fmt.Errorf("failed to create storage directory: %w", err)
+	}
+
+	return &LocalStorage{
+		basePath: basePath,
+		baseURL:  baseURL,
+	}, nil
+}
+
+// Upload sube un archivo al sistema de archivos local
+func (s *LocalStorage) Upload(ctx context.Context, filename string, content io.Reader, contentType string) (string, error) {
+	// Crear subdirectorios si es necesario
+	fullPath := filepath.Join(s.basePath, filename)
+	dir := filepath.Dir(fullPath)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", fmt.Errorf("failed to create directory: %w", err)
+	}
+
+	// Crear archivo
+	file, err := os.Create(fullPath)
+	if err != nil {
+		return "", fmt.Errorf("failed to create file: %w", err)
+	}
+	defer file.Close()
+
+	// Copiar contenido
+	if _, err := io.Copy(file, content); err != nil {
+		os.Remove(fullPath) // Limpiar en caso de error
+		return "", fmt.Errorf("failed to write file: %w", err)
+	}
+
+	return s.GetURL(filename), nil
+}
+
+// Delete elimina un archivo del sistema de archivos local
+func (s *LocalStorage) Delete(ctx context.Context, fileIdentifier string) error {
+	fullPath := filepath.Join(s.basePath, fileIdentifier)
+	
+	if err := os.Remove(fullPath); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("failed to delete file: %w", err)
+	}
+
+	return nil
+}
+
+// GetURL retorna la URL pública del archivo
+func (s *LocalStorage) GetURL(fileIdentifier string) string {
+	return fmt.Sprintf("%s/%s", s.baseURL, fileIdentifier)
+}
+
+// Exists verifica si un archivo existe
+func (s *LocalStorage) Exists(ctx context.Context, fileIdentifier string) (bool, error) {
+	fullPath := filepath.Join(s.basePath, fileIdentifier)
+	_, err := os.Stat(fullPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// ============================================================
+// IMPLEMENTACIÓN: Memory Storage (para testing)
+// ============================================================
+
+// MemoryStorage implementa almacenamiento en memoria para testing
+type MemoryStorage struct {
+	files   map[string][]byte
+	baseURL string
+}
+
+// NewMemoryStorage crea una nueva instancia de MemoryStorage
+func NewMemoryStorage(baseURL string) *MemoryStorage {
+	return &MemoryStorage{
+		files:   make(map[string][]byte),
+		baseURL: baseURL,
+	}
+}
+
+// Upload guarda un archivo en memoria
+func (s *MemoryStorage) Upload(ctx context.Context, filename string, content io.Reader, contentType string) (string, error) {
+	data, err := io.ReadAll(content)
+	if err != nil {
+		return "", err
+	}
+	s.files[filename] = data
+	return s.GetURL(filename), nil
+}
+
+// Delete elimina un archivo de memoria
+func (s *MemoryStorage) Delete(ctx context.Context, fileIdentifier string) error {
+	delete(s.files, fileIdentifier)
+	return nil
+}
+
+// GetURL retorna la URL del archivo
+func (s *MemoryStorage) GetURL(fileIdentifier string) string {
+	return fmt.Sprintf("%s/%s", s.baseURL, fileIdentifier)
+}
+
+// Exists verifica si el archivo existe en memoria
+func (s *MemoryStorage) Exists(ctx context.Context, fileIdentifier string) (bool, error) {
+	_, exists := s.files[fileIdentifier]
+	return exists, nil
+}
+
+// ============================================================
+// FACTORY: Crear Storage según configuración
+// ============================================================
+
+// NewStorageProvider crea un StorageProvider según la configuración
+func NewStorageProvider(cfg Config) (StorageProvider, error) {
+	switch cfg.Provider {
+	case "local":
+		return NewLocalStorage(cfg.BasePath, cfg.BaseURL)
+	case "memory":
+		return NewMemoryStorage(cfg.BaseURL), nil
+	// Añadir más providers según sea necesario:
+	// case "s3":
+	//     return NewS3Storage(cfg)
+	// case "gcs":
+	//     return NewGCSStorage(cfg)
+	// case "pocketbase":
+	//     return NewPocketBaseStorage(cfg)
+	default:
+		return nil, fmt.Errorf("unsupported storage provider: %s", cfg.Provider)
+	}
+}
