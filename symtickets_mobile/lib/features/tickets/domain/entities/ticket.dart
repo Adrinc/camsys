@@ -17,6 +17,11 @@ class Ticket extends Equatable {
   final String? clientName;
   final String? siteName;
   final String? assignedToName;
+  final String? policyId;
+  final String? policyNumber;
+  final String? coverageStatus;
+  final String? slaStatus;
+  final bool? breachedSla;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -37,6 +42,11 @@ class Ticket extends Equatable {
     this.clientName,
     this.siteName,
     this.assignedToName,
+    this.policyId,
+    this.policyNumber,
+    this.coverageStatus,
+    this.slaStatus,
+    this.breachedSla,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -118,6 +128,11 @@ class Ticket extends Equatable {
     clientName,
     siteName,
     assignedToName,
+    policyId,
+    policyNumber,
+    coverageStatus,
+    slaStatus,
+    breachedSla,
     createdAt,
     updatedAt,
   ];

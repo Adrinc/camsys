@@ -31,6 +31,21 @@ class TicketDetail extends Equatable {
   final int? slaHours;
   final DateTime? slaDeadline;
   final bool? slaMet;
+  final String? policyId;
+  final String? policyNumber;
+  final String? policyVendor;
+  final String? policyContractType;
+  final String? coverageStatus;
+  final String? slaStatus;
+  final String? slaPolicyName;
+  final DateTime? dueResponseAt;
+  final DateTime? dueResolutionAt;
+  final DateTime? respondedAt;
+  final DateTime? resolvedAt;
+  final bool? breachedResponse;
+  final bool? breachedResolution;
+  final int? timeToResponseMinutes;
+  final int? timeToResolutionMinutes;
   final String? resolution;
   final int? rating;
   final String? ratingComment;
@@ -68,6 +83,21 @@ class TicketDetail extends Equatable {
     this.slaHours,
     this.slaDeadline,
     this.slaMet,
+    this.policyId,
+    this.policyNumber,
+    this.policyVendor,
+    this.policyContractType,
+    this.coverageStatus,
+    this.slaStatus,
+    this.slaPolicyName,
+    this.dueResponseAt,
+    this.dueResolutionAt,
+    this.respondedAt,
+    this.resolvedAt,
+    this.breachedResponse,
+    this.breachedResolution,
+    this.timeToResponseMinutes,
+    this.timeToResolutionMinutes,
     this.resolution,
     this.rating,
     this.ratingComment,
@@ -179,6 +209,21 @@ class TicketDetail extends Equatable {
     slaHours,
     slaDeadline,
     slaMet,
+    policyId,
+    policyNumber,
+    policyVendor,
+    policyContractType,
+    coverageStatus,
+    slaStatus,
+    slaPolicyName,
+    dueResponseAt,
+    dueResolutionAt,
+    respondedAt,
+    resolvedAt,
+    breachedResponse,
+    breachedResolution,
+    timeToResponseMinutes,
+    timeToResolutionMinutes,
     resolution,
     rating,
     ratingComment,

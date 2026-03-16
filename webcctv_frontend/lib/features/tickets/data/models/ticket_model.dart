@@ -17,6 +17,11 @@ class TicketModel {
   final String? clientName;
   final String? siteName;
   final String? assignedToName;
+  final String? policyId;
+  final String? policyNumber;
+  final String? coverageStatus; // covered, partial, not_covered, unknown
+  final String? slaStatus; // ok, at_risk, breached, unknown
+  final bool? breachedSla;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -37,6 +42,11 @@ class TicketModel {
     this.clientName,
     this.siteName,
     this.assignedToName,
+    this.policyId,
+    this.policyNumber,
+    this.coverageStatus,
+    this.slaStatus,
+    this.breachedSla,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -59,6 +69,11 @@ class TicketModel {
       clientName: json['client_name'],
       siteName: json['site_name'],
       assignedToName: json['assigned_to_name'],
+      policyId: json['policy_id'],
+      policyNumber: json['policy_number'],
+      coverageStatus: json['coverage_status'],
+      slaStatus: json['sla_status'],
+      breachedSla: json['breached_sla'],
       createdAt: DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now(),
       updatedAt: DateTime.tryParse(json['updated_at'] ?? '') ?? DateTime.now(),
     );
@@ -79,6 +94,11 @@ class TicketModel {
       'description': description,
       'assigned_to': assignedTo,
       'reported_by': reportedBy,
+      'policy_id': policyId,
+      'policy_number': policyNumber,
+      'coverage_status': coverageStatus,
+      'sla_status': slaStatus,
+      'breached_sla': breachedSla,
     };
   }
 
@@ -192,6 +212,11 @@ class TicketModel {
     String? clientName,
     String? siteName,
     String? assignedToName,
+    String? policyId,
+    String? policyNumber,
+    String? coverageStatus,
+    String? slaStatus,
+    bool? breachedSla,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -212,6 +237,11 @@ class TicketModel {
       clientName: clientName ?? this.clientName,
       siteName: siteName ?? this.siteName,
       assignedToName: assignedToName ?? this.assignedToName,
+      policyId: policyId ?? this.policyId,
+      policyNumber: policyNumber ?? this.policyNumber,
+      coverageStatus: coverageStatus ?? this.coverageStatus,
+      slaStatus: slaStatus ?? this.slaStatus,
+      breachedSla: breachedSla ?? this.breachedSla,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -238,6 +268,17 @@ class TicketDetailModel extends TicketModel {
   final String? resolution;
   final int? rating;
   final String? ratingComment;
+  final String? policyVendor;
+  final String? policyContractType;
+  final String? slaPolicyName;
+  final DateTime? dueResponseAt;
+  final DateTime? dueResolutionAt;
+  final DateTime? respondedAt;
+  final DateTime? resolvedAt;
+  final bool? breachedResponse;
+  final bool? breachedResolution;
+  final int? timeToResponseMinutes;
+  final int? timeToResolutionMinutes;
 
   TicketDetailModel({
     required super.id,
@@ -256,6 +297,11 @@ class TicketDetailModel extends TicketModel {
     super.clientName,
     super.siteName,
     super.assignedToName,
+    super.policyId,
+    super.policyNumber,
+    super.coverageStatus,
+    super.slaStatus,
+    super.breachedSla,
     required super.createdAt,
     required super.updatedAt,
     this.clientEmail,
@@ -276,9 +322,27 @@ class TicketDetailModel extends TicketModel {
     this.resolution,
     this.rating,
     this.ratingComment,
+    this.policyVendor,
+    this.policyContractType,
+    this.slaPolicyName,
+    this.dueResponseAt,
+    this.dueResolutionAt,
+    this.respondedAt,
+    this.resolvedAt,
+    this.breachedResponse,
+    this.breachedResolution,
+    this.timeToResponseMinutes,
+    this.timeToResolutionMinutes,
   });
 
   factory TicketDetailModel.fromJson(Map<String, dynamic> json) {
+    final policy = (json['policy'] is Map<String, dynamic>)
+        ? json['policy'] as Map<String, dynamic>
+        : null;
+    final sla = (json['sla'] is Map<String, dynamic>)
+        ? json['sla'] as Map<String, dynamic>
+        : null;
+
     return TicketDetailModel(
       id: json['id'] ?? '',
       tenantId: json['tenant_id'] ?? '',
@@ -296,6 +360,12 @@ class TicketDetailModel extends TicketModel {
       clientName: json['client_name'],
       siteName: json['site_name'],
       assignedToName: json['assigned_to_name'],
+      policyId: policy?['policy_id'] ?? json['policy_id'],
+      policyNumber: policy?['policy_number'] ?? json['policy_number'],
+      coverageStatus: policy?['coverage_status'] ?? json['coverage_status'],
+      slaStatus: sla?['sla_status'] ?? json['sla_status'],
+      breachedSla: (sla?['breached_response'] == true ||
+          sla?['breached_resolution'] == true),
       createdAt: DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now(),
       updatedAt: DateTime.tryParse(json['updated_at'] ?? '') ?? DateTime.now(),
       clientEmail: json['client_email'],
@@ -324,6 +394,26 @@ class TicketDetailModel extends TicketModel {
       resolution: json['resolution'],
       rating: json['rating'],
       ratingComment: json['rating_comment'],
+      policyVendor: policy?['policy_vendor'] ?? json['policy_vendor'],
+      policyContractType:
+          policy?['policy_contract_type'] ?? json['policy_contract_type'],
+      slaPolicyName: sla?['sla_policy_name'],
+      dueResponseAt: sla?['due_response_at'] != null
+          ? DateTime.tryParse(sla?['due_response_at'])
+          : null,
+      dueResolutionAt: sla?['due_resolution_at'] != null
+          ? DateTime.tryParse(sla?['due_resolution_at'])
+          : null,
+      respondedAt: sla?['responded_at'] != null
+          ? DateTime.tryParse(sla?['responded_at'])
+          : null,
+      resolvedAt: sla?['resolved_at'] != null
+          ? DateTime.tryParse(sla?['resolved_at'])
+          : null,
+      breachedResponse: sla?['breached_response'],
+      breachedResolution: sla?['breached_resolution'],
+      timeToResponseMinutes: sla?['time_to_response_minutes'],
+      timeToResolutionMinutes: sla?['time_to_resolution_minutes'],
     );
   }
 

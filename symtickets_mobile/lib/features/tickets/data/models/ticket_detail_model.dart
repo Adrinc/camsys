@@ -32,6 +32,21 @@ class TicketDetailModel extends TicketDetail {
     super.slaHours,
     super.slaDeadline,
     super.slaMet,
+    super.policyId,
+    super.policyNumber,
+    super.policyVendor,
+    super.policyContractType,
+    super.coverageStatus,
+    super.slaStatus,
+    super.slaPolicyName,
+    super.dueResponseAt,
+    super.dueResolutionAt,
+    super.respondedAt,
+    super.resolvedAt,
+    super.breachedResponse,
+    super.breachedResolution,
+    super.timeToResponseMinutes,
+    super.timeToResolutionMinutes,
     super.resolution,
     super.rating,
     super.ratingComment,
@@ -40,6 +55,13 @@ class TicketDetailModel extends TicketDetail {
   });
 
   factory TicketDetailModel.fromJson(Map<String, dynamic> json) {
+    final policy = json['policy'] is Map<String, dynamic>
+        ? json['policy'] as Map<String, dynamic>
+        : null;
+    final sla = json['sla'] is Map<String, dynamic>
+        ? json['sla'] as Map<String, dynamic>
+        : null;
+
     return TicketDetailModel(
       id: json['id'] as String,
       tenantId: json['tenant_id'] as String,
@@ -79,6 +101,34 @@ class TicketDetailModel extends TicketDetail {
           ? DateTime.parse(json['sla_deadline'] as String)
           : null,
       slaMet: json['sla_met'] as bool?,
+      policyId: (policy?['policy_id'] ?? json['policy_id']) as String?,
+      policyNumber:
+          (policy?['policy_number'] ?? json['policy_number']) as String?,
+      policyVendor:
+          (policy?['policy_vendor'] ?? json['policy_vendor']) as String?,
+      policyContractType:
+          (policy?['policy_contract_type'] ?? json['policy_contract_type'])
+              as String?,
+      coverageStatus:
+          (policy?['coverage_status'] ?? json['coverage_status']) as String?,
+      slaStatus: (sla?['sla_status'] ?? json['sla_status']) as String?,
+      slaPolicyName: sla?['sla_policy_name'] as String?,
+      dueResponseAt: sla?['due_response_at'] != null
+          ? DateTime.parse(sla!['due_response_at'] as String)
+          : null,
+      dueResolutionAt: sla?['due_resolution_at'] != null
+          ? DateTime.parse(sla!['due_resolution_at'] as String)
+          : null,
+      respondedAt: sla?['responded_at'] != null
+          ? DateTime.parse(sla!['responded_at'] as String)
+          : null,
+      resolvedAt: sla?['resolved_at'] != null
+          ? DateTime.parse(sla!['resolved_at'] as String)
+          : null,
+      breachedResponse: sla?['breached_response'] as bool?,
+      breachedResolution: sla?['breached_resolution'] as bool?,
+      timeToResponseMinutes: sla?['time_to_response_minutes'] as int?,
+      timeToResolutionMinutes: sla?['time_to_resolution_minutes'] as int?,
       resolution: json['resolution'] as String?,
       rating: json['rating'] as int?,
       ratingComment: json['rating_comment'] as String?,
@@ -119,6 +169,21 @@ class TicketDetailModel extends TicketDetail {
       'sla_hours': slaHours,
       'sla_deadline': slaDeadline?.toIso8601String(),
       'sla_met': slaMet,
+      'policy_id': policyId,
+      'policy_number': policyNumber,
+      'policy_vendor': policyVendor,
+      'policy_contract_type': policyContractType,
+      'coverage_status': coverageStatus,
+      'sla_status': slaStatus,
+      'sla_policy_name': slaPolicyName,
+      'due_response_at': dueResponseAt?.toIso8601String(),
+      'due_resolution_at': dueResolutionAt?.toIso8601String(),
+      'responded_at': respondedAt?.toIso8601String(),
+      'resolved_at': resolvedAt?.toIso8601String(),
+      'breached_response': breachedResponse,
+      'breached_resolution': breachedResolution,
+      'time_to_response_minutes': timeToResponseMinutes,
+      'time_to_resolution_minutes': timeToResolutionMinutes,
       'resolution': resolution,
       'rating': rating,
       'rating_comment': ratingComment,

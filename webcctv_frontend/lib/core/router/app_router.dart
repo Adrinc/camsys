@@ -19,6 +19,8 @@ import '../../features/tickets/presentation/providers/tickets_provider.dart';
 import '../../features/inventory/presentation/pages/inventory_page.dart';
 import '../../features/inventory/presentation/pages/import_page.dart';
 import '../../features/inventory/presentation/providers/inventory_provider.dart';
+import '../../features/policies/presentation/pages/policies_page.dart';
+import '../../features/policies/presentation/pages/sla_policies_page.dart';
 import '../../layout/main_layout.dart';
 
 /// Router principal de la aplicación
@@ -150,9 +152,14 @@ class AppRouter {
         path: '/policies',
         name: 'policies',
         builder: (context, state) => const MainLayout(
-          child: Center(
-            child: Text('Pólizas - En construcción'),
-          ),
+          child: PoliciesPage(),
+        ),
+      ),
+      GoRoute(
+        path: '/sla/policies',
+        name: 'sla-policies',
+        builder: (context, state) => const MainLayout(
+          child: SlaPoliciesPage(),
         ),
       ),
 

@@ -228,19 +228,95 @@ class _TicketDetailPageState extends State<TicketDetailPage>
             ],
           ),
 
+          // Póliza / cobertura
+          if (ticket.policyId != null || ticket.policyNumber != null) ...[
+            const SizedBox(height: 16),
+            _buildInfoCard(
+              context,
+              title: 'Póliza',
+              icon: Icons.policy,
+              children: [
+                _buildInfoRow('ID', ticket.policyId ?? 'N/A'),
+                _buildInfoRow('Número', ticket.policyNumber ?? 'N/A'),
+                _buildInfoRow('Proveedor', ticket.policyVendor ?? 'N/A'),
+                _buildInfoRow(
+                  'Tipo contrato',
+                  ticket.policyContractType ?? 'N/A',
+                ),
+                _buildInfoRow(
+                  'Cobertura',
+                  _coverageLabel(ticket.coverageStatus ?? 'unknown'),
+                ),
+              ],
+            ),
+          ],
+
           // SLA
-          if (ticket.slaHours != null) ...[
+          if (ticket.slaHours != null ||
+              ticket.slaPolicyName != null ||
+              ticket.slaStatus != null ||
+              ticket.dueResponseAt != null ||
+              ticket.dueResolutionAt != null) ...[
             const SizedBox(height: 16),
             _buildInfoCard(
               context,
               title: 'SLA',
               icon: Icons.timer,
               children: [
-                _buildInfoRow('Horas SLA', '${ticket.slaHours}h'),
+                _buildInfoRow('Política', ticket.slaPolicyName ?? 'N/A'),
+                _buildInfoRow(
+                  'Estado',
+                  _slaLabel(ticket.slaStatus ?? 'unknown'),
+                ),
+                if (ticket.slaHours != null)
+                  _buildInfoRow('Horas SLA legacy', '${ticket.slaHours}h'),
+                if (ticket.dueResponseAt != null)
+                  _buildInfoRow(
+                    'Límite respuesta',
+                    _formatDate(ticket.dueResponseAt!),
+                  ),
+                if (ticket.dueResolutionAt != null)
+                  _buildInfoRow(
+                    'Límite resolución',
+                    _formatDate(ticket.dueResolutionAt!),
+                  ),
+                if (ticket.respondedAt != null)
+                  _buildInfoRow(
+                    'Respondido en',
+                    _formatDate(ticket.respondedAt!),
+                  ),
+                if (ticket.resolvedAt != null)
+                  _buildInfoRow(
+                    'Resuelto en',
+                    _formatDate(ticket.resolvedAt!),
+                  ),
+                if (ticket.timeToResponseMinutes != null)
+                  _buildInfoRow(
+                    'Tiempo respuesta',
+                    '${ticket.timeToResponseMinutes} min',
+                  ),
+                if (ticket.timeToResolutionMinutes != null)
+                  _buildInfoRow(
+                    'Tiempo resolución',
+                    '${ticket.timeToResolutionMinutes} min',
+                  ),
+                if (ticket.breachedResponse != null)
+                  _buildInfoRow(
+                    'Brecha respuesta',
+                    ticket.breachedResponse! ? 'Sí' : 'No',
+                  ),
+                if (ticket.breachedResolution != null)
+                  _buildInfoRow(
+                    'Brecha resolución',
+                    ticket.breachedResolution! ? 'Sí' : 'No',
+                  ),
                 if (ticket.slaDeadline != null)
                   _buildInfoRow(
-                      'Vencimiento', _formatDate(ticket.slaDeadline!)),
-                _buildInfoRow('Estado', ticket.slaRemainingTime),
+                    'Vencimiento legacy',
+                    _formatDate(ticket.slaDeadline!),
+                  ),
+                if (ticket.slaDeadline != null)
+                  _buildInfoRow('Estado legacy', ticket.slaRemainingTime),
               ],
             ),
           ],
@@ -404,6 +480,32 @@ class _TicketDetailPageState extends State<TicketDetailPage>
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
+  }
+
+  String _coverageLabel(String value) {
+    switch (value) {
+      case 'covered':
+        return 'Cubierto';
+      case 'partial':
+        return 'Parcial';
+      case 'not_covered':
+        return 'No cubierto';
+      default:
+        return 'Sin definir';
+    }
+  }
+
+  String _slaLabel(String value) {
+    switch (value) {
+      case 'ok':
+        return 'OK';
+      case 'at_risk':
+        return 'En riesgo';
+      case 'breached':
+        return 'Vencido';
+      default:
+        return 'Desconocido';
+    }
   }
 
   void _handleAction(BuildContext context, String action) async {

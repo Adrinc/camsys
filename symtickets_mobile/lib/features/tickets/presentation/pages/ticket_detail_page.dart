@@ -219,6 +219,44 @@ class _TicketDetailPageState extends State<TicketDetailPage>
                 valueColor: _getSlaColor(ticket.slaDeadline!, ticket.slaMet),
               ),
           ], theme),
+          if (ticket.policyId != null || ticket.policyNumber != null) ...[
+            const SizedBox(height: 16),
+            _buildSection('Póliza', Icons.policy, [
+              _buildInfoRow('ID', ticket.policyId ?? 'N/A'),
+              _buildInfoRow('Número', ticket.policyNumber ?? 'N/A'),
+              _buildInfoRow('Proveedor', ticket.policyVendor ?? 'N/A'),
+              _buildInfoRow(
+                'Tipo contrato',
+                ticket.policyContractType ?? 'N/A',
+              ),
+              _buildInfoRow(
+                'Cobertura',
+                _coverageLabel(ticket.coverageStatus ?? 'unknown'),
+                valueColor: _coverageColor(ticket.coverageStatus ?? 'unknown'),
+              ),
+            ], theme),
+          ],
+          if (ticket.slaStatus != null || ticket.slaPolicyName != null) ...[
+            const SizedBox(height: 16),
+            _buildSection('SLA', Icons.timer, [
+              _buildInfoRow('Política', ticket.slaPolicyName ?? 'N/A'),
+              _buildInfoRow(
+                'Estado',
+                _slaStatusLabel(ticket.slaStatus ?? 'unknown'),
+                valueColor: _slaStatusColor(ticket.slaStatus ?? 'unknown'),
+              ),
+              if (ticket.dueResponseAt != null)
+                _buildInfoRow(
+                  'Límite respuesta',
+                  _formatExactDate(ticket.dueResponseAt!),
+                ),
+              if (ticket.dueResolutionAt != null)
+                _buildInfoRow(
+                  'Límite resolución',
+                  _formatExactDate(ticket.dueResolutionAt!),
+                ),
+            ], theme),
+          ],
           if (ticket.resolution != null) ...[
             const SizedBox(height: 16),
             _buildSection('Resolución', Icons.check_circle, [
@@ -672,6 +710,66 @@ class _TicketDetailPageState extends State<TicketDetailPage>
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
+    }
+  }
+
+  String _formatExactDate(DateTime date) {
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$day/$month/${date.year} $hour:$minute';
+  }
+
+  String _coverageLabel(String value) {
+    switch (value) {
+      case 'covered':
+        return 'Cubierto';
+      case 'partial':
+        return 'Parcial';
+      case 'not_covered':
+        return 'No cubierto';
+      default:
+        return 'Sin definir';
+    }
+  }
+
+  Color _coverageColor(String value) {
+    switch (value) {
+      case 'covered':
+        return Colors.green;
+      case 'partial':
+        return Colors.orange;
+      case 'not_covered':
+        return Colors.red;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  String _slaStatusLabel(String value) {
+    switch (value) {
+      case 'ok':
+        return 'OK';
+      case 'at_risk':
+        return 'En riesgo';
+      case 'breached':
+        return 'Vencido';
+      default:
+        return 'Desconocido';
+    }
+  }
+
+  Color _slaStatusColor(String value) {
+    switch (value) {
+      case 'ok':
+        return Colors.green;
+      case 'at_risk':
+        return Colors.orange;
+      case 'breached':
+        return Colors.red;
+      default:
+        return Colors.grey;
     }
   }
 

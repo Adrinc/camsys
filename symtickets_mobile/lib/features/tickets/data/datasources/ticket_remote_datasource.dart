@@ -127,7 +127,7 @@ class TicketRemoteDataSourceImpl implements TicketRemoteDataSource {
   }) async {
     await dio.patch(
       '/api/v1/tickets/$ticketId/status',
-      data: {'status': newStatus, if (reason != null) 'reason': reason},
+      data: {'status': newStatus, 'reason': reason},
     );
   }
 
@@ -148,8 +148,8 @@ class TicketRemoteDataSourceImpl implements TicketRemoteDataSource {
       data: {
         'status': 'resolved',
         'resolution': resolution,
-        if (evidenceUrls != null) 'evidence_urls': evidenceUrls,
-        if (signatureUrl != null) 'signature_url': signatureUrl,
+        'evidence_urls': evidenceUrls,
+        'signature_url': signatureUrl,
       },
     );
   }

@@ -37,13 +37,31 @@ class TicketFilters extends StatelessWidget {
     {'value': 'low', 'label': 'Baja'},
   ];
 
+  static const _slaOptions = [
+    {'value': null, 'label': 'Todos'},
+    {'value': 'ok', 'label': 'OK'},
+    {'value': 'at_risk', 'label': 'En Riesgo'},
+    {'value': 'breached', 'label': 'Vencido'},
+    {'value': 'unknown', 'label': 'Sin SLA'},
+  ];
+
+  static const _coverageOptions = [
+    {'value': null, 'label': 'Todos'},
+    {'value': 'covered', 'label': 'Cubierto'},
+    {'value': 'partial', 'label': 'Parcial'},
+    {'value': 'not_covered', 'label': 'No Cubierto'},
+    {'value': 'unknown', 'label': 'Sin Definir'},
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Consumer<TicketsProvider>(
       builder: (context, provider, _) {
         final hasFilters = provider.statusFilter != null ||
             provider.typeFilter != null ||
-            provider.priorityFilter != null;
+            provider.priorityFilter != null ||
+            provider.slaStatusFilter != null ||
+            provider.coverageStatusFilter != null;
 
         return Card(
           child: Padding(
@@ -95,6 +113,19 @@ class TicketFilters extends StatelessWidget {
                       value: provider.priorityFilter,
                       options: _priorityOptions,
                       onChanged: (value) => provider.setPriorityFilter(value),
+                    ),
+                    _FilterDropdown(
+                      label: 'SLA',
+                      value: provider.slaStatusFilter,
+                      options: _slaOptions,
+                      onChanged: (value) => provider.setSlaStatusFilter(value),
+                    ),
+                    _FilterDropdown(
+                      label: 'Cobertura',
+                      value: provider.coverageStatusFilter,
+                      options: _coverageOptions,
+                      onChanged: (value) =>
+                          provider.setCoverageStatusFilter(value),
                     ),
                   ],
                 ),

@@ -22,6 +22,8 @@ class TicketsProvider with ChangeNotifier {
   String? _statusFilter;
   String? _typeFilter;
   String? _priorityFilter;
+  String? _slaStatusFilter;
+  String? _coverageStatusFilter;
 
   TicketsProvider(Dio dio) : _dataSource = TicketRemoteDataSource(dio);
 
@@ -37,6 +39,8 @@ class TicketsProvider with ChangeNotifier {
   String? get statusFilter => _statusFilter;
   String? get typeFilter => _typeFilter;
   String? get priorityFilter => _priorityFilter;
+  String? get slaStatusFilter => _slaStatusFilter;
+  String? get coverageStatusFilter => _coverageStatusFilter;
 
   // ========== TICKETS ==========
 
@@ -53,6 +57,8 @@ class TicketsProvider with ChangeNotifier {
         status: _statusFilter,
         type: _typeFilter,
         priority: _priorityFilter,
+        slaStatus: _slaStatusFilter,
+        coverageStatus: _coverageStatusFilter,
       );
     } catch (e) {
       _error = e.toString();
@@ -87,6 +93,7 @@ class TicketsProvider with ChangeNotifier {
   Future<TicketModel?> createTicket({
     required String clientId,
     required String siteId,
+    String? policyId,
     String? equipmentId,
     required String type,
     required String priority,
@@ -101,6 +108,7 @@ class TicketsProvider with ChangeNotifier {
       final ticket = await _dataSource.createTicket(
         clientId: clientId,
         siteId: siteId,
+        policyId: policyId,
         equipmentId: equipmentId,
         type: type,
         priority: priority,
@@ -306,6 +314,18 @@ class TicketsProvider with ChangeNotifier {
     _statusFilter = null;
     _typeFilter = null;
     _priorityFilter = null;
+    _slaStatusFilter = null;
+    _coverageStatusFilter = null;
+    loadTickets();
+  }
+
+  void setSlaStatusFilter(String? value) {
+    _slaStatusFilter = value;
+    loadTickets();
+  }
+
+  void setCoverageStatusFilter(String? value) {
+    _coverageStatusFilter = value;
     loadTickets();
   }
 

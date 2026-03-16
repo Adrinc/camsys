@@ -26,6 +26,7 @@ class _CreateTicketDialogState extends State<CreateTicketDialog> {
   String _priority = 'medium';
   String _clientId = '';
   String _siteId = '';
+  String? _policyId;
   String? _equipmentId;
   String _title = '';
   String _description = '';
@@ -128,6 +129,10 @@ class _CreateTicketDialogState extends State<CreateTicketDialog> {
                           }
                         },
                       ),
+                      const SizedBox(height: 16),
+
+                      // Póliza (opcional)
+                      _buildPolicyField(),
                       const SizedBox(height: 16),
 
                       // Equipment ID (opcional)
@@ -307,6 +312,18 @@ class _CreateTicketDialogState extends State<CreateTicketDialog> {
     );
   }
 
+  Widget _buildPolicyField() {
+    return TextFormField(
+      decoration: const InputDecoration(
+        labelText: 'ID de Póliza (Opcional)',
+        hintText: 'UUID de la póliza',
+        border: OutlineInputBorder(),
+        prefixIcon: Icon(Icons.policy),
+      ),
+      onSaved: (value) => _policyId = value?.isNotEmpty == true ? value : null,
+    );
+  }
+
   Widget _buildTitleField() {
     return TextFormField(
       decoration: const InputDecoration(
@@ -353,6 +370,7 @@ class _CreateTicketDialogState extends State<CreateTicketDialog> {
     final ticket = await provider.createTicket(
       clientId: _clientId,
       siteId: _siteId,
+      policyId: _policyId,
       equipmentId: _equipmentId,
       type: _type,
       priority: _priority,

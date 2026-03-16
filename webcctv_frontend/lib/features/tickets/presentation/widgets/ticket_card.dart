@@ -46,6 +46,20 @@ class TicketCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   _buildPriorityBadge(ticket.priority),
                   const Spacer(),
+                  if (ticket.slaStatus != null) ...[
+                    _buildMiniBadge(
+                      _slaLabel(ticket.slaStatus!),
+                      _slaColor(ticket.slaStatus!),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (ticket.coverageStatus != null) ...[
+                    _buildMiniBadge(
+                      _coverageLabel(ticket.coverageStatus!),
+                      _coverageColor(ticket.coverageStatus!),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   _buildStatusBadge(ticket.status, ticket.statusLabel),
                 ],
               ),
@@ -219,6 +233,76 @@ class TicketCard extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Widget _buildMiniBadge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  String _slaLabel(String value) {
+    switch (value) {
+      case 'ok':
+        return 'SLA OK';
+      case 'at_risk':
+        return 'SLA Riesgo';
+      case 'breached':
+        return 'SLA Vencido';
+      default:
+        return 'SLA N/A';
+    }
+  }
+
+  Color _slaColor(String value) {
+    switch (value) {
+      case 'ok':
+        return Colors.green;
+      case 'at_risk':
+        return Colors.orange;
+      case 'breached':
+        return Colors.red;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  String _coverageLabel(String value) {
+    switch (value) {
+      case 'covered':
+        return 'Cubierto';
+      case 'partial':
+        return 'Parcial';
+      case 'not_covered':
+        return 'No cubierto';
+      default:
+        return 'Sin cobertura';
+    }
+  }
+
+  Color _coverageColor(String value) {
+    switch (value) {
+      case 'covered':
+        return Colors.green;
+      case 'partial':
+        return Colors.orange;
+      case 'not_covered':
+        return Colors.red;
+      default:
+        return Colors.grey;
+    }
   }
 
   String _formatDate(DateTime date) {

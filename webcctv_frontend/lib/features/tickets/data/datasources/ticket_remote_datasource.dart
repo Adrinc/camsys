@@ -18,6 +18,8 @@ class TicketRemoteDataSource {
     String? status,
     String? type,
     String? priority,
+    String? slaStatus,
+    String? coverageStatus,
   }) async {
     final token = await TokenManager.getToken();
 
@@ -28,6 +30,8 @@ class TicketRemoteDataSource {
     if (status != null) queryParams['status'] = status;
     if (type != null) queryParams['type'] = type;
     if (priority != null) queryParams['priority'] = priority;
+    if (slaStatus != null) queryParams['sla_status'] = slaStatus;
+    if (coverageStatus != null) queryParams['coverage_status'] = coverageStatus;
 
     final response = await _dio.get(
       '${AppConfig.baseUrl}/tickets',
@@ -70,6 +74,7 @@ class TicketRemoteDataSource {
   Future<TicketModel> createTicket({
     required String clientId,
     required String siteId,
+    String? policyId,
     String? equipmentId,
     required String type,
     required String priority,
@@ -82,6 +87,7 @@ class TicketRemoteDataSource {
       data: {
         'client_id': clientId,
         'site_id': siteId,
+        if (policyId != null) 'policy_id': policyId,
         if (equipmentId != null) 'equipment_id': equipmentId,
         'type': type,
         'priority': priority,
