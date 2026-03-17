@@ -380,9 +380,9 @@ FROM policies.policies p
 INNER JOIN policies.clients c ON c.id = p.client_id
 LEFT JOIN policies.sites s ON s.id = p.site_id
 WHERE p.tenant_id = $1
-    AND ($2::text IS NULL OR p.status::text = $2)
-    AND ($3::text IS NULL OR p.vendor ILIKE '%' || $3 || '%')
-    AND ($4::text IS NULL OR p.client_id::text = $4)
+    AND ($2 = '' OR p.status::text = $2)
+    AND ($3 = '' OR p.vendor ILIKE '%' || $3 || '%')
+    AND ($4 = '' OR p.client_id::text = $4)
 ORDER BY p.created_at DESC
 LIMIT $5 OFFSET $6
 `
@@ -416,7 +416,7 @@ type ListPoliciesByTenantRow struct {
 
 // internal/database/queries/policies.sql
 // Queries para módulo de pólizas y relación con activos
-func (q *Queries) ListPoliciesByTenant(ctx context.Context, tenantID pgtype.UUID, column2 string, column3 string, column4 string, limit int32, offset int32) ([]ListPoliciesByTenantRow, error) {
+func (q *Queries) ListPoliciesByTenant(ctx context.Context, tenantID pgtype.UUID, column2 interface{}, column3 interface{}, column4 interface{}, limit int32, offset int32) ([]ListPoliciesByTenantRow, error) {
 	rows, err := q.db.Query(ctx, listPoliciesByTenant,
 		tenantID,
 		column2,

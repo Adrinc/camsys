@@ -17,17 +17,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/symtickets/cctv_server/internal/database"
 	"github.com/symtickets/cctv_server/internal/middleware"
+	objectstorage "github.com/symtickets/cctv_server/internal/storage"
 )
 
 type StorageHandler struct {
 	db      *pgxpool.Pool
 	queries *database.Queries
+	storage *objectstorage.MinIOService
 }
 
-func NewStorageHandler(db *pgxpool.Pool, queries *database.Queries) *StorageHandler {
+func NewStorageHandler(db *pgxpool.Pool, queries *database.Queries, storage *objectstorage.MinIOService) *StorageHandler {
 	return &StorageHandler{
 		db:      db,
 		queries: queries,
+		storage: storage,
 	}
 }
 
@@ -76,9 +79,7 @@ func (h *StorageHandler) UploadFile(c *gin.Context) {
 	hasher.Write(fileBytes)
 	hash := hex.EncodeToString(hasher.Sum(nil))
 
-	// Storage path (simulated - en producción sería MinIO/S3)
-	storagePath := fmt.Sprintf("uploads/%s/%s", tenantID, filename)
-	storageURL := fmt.Sprintf("/storage/files/%s", filename)
+	storagePath := fmt.Sprintf("tenants/%s/uploads/%s", tenantID, filename)
 
 	// Metadata
 	metadata := map[string]interface{}{
@@ -101,8 +102,21 @@ func (h *StorageHandler) UploadFile(c *gin.Context) {
 		relatedEntityIDPtr = &relatedEntityID
 	}
 
-	provider := "local"
-	bucket := "symtickets"
+	storedObject, err := h.storage.UploadObject(
+		c.Request.Context(),
+		pgTenantID,
+		"storage",
+		storagePath,
+		header.Header.Get("Content-Type"),
+		fileBytes,
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to upload file to object storage"})
+		return
+	}
+
+	provider := storedObject.Provider
+	bucket := storedObject.Bucket
 
 	// Save to database
 	dbFile, err := h.queries.CreateFile(c.Request.Context(), database.CreateFileParams{
@@ -115,7 +129,7 @@ func (h *StorageHandler) UploadFile(c *gin.Context) {
 		StorageProvider:   &provider,
 		StorageBucket:     &bucket,
 		StoragePath:       storagePath,
-		StorageUrl:        &storageURL,
+		StorageUrl:        nil,
 		Category:          categoryPtr,
 		RelatedEntityType: relatedEntityTypePtr,
 		RelatedEntityID:   pgUUIDOrEmpty(relatedEntityIDPtr),
@@ -124,9 +138,13 @@ func (h *StorageHandler) UploadFile(c *gin.Context) {
 	})
 
 	if err != nil {
+		_ = h.storage.DeleteObject(c.Request.Context(), pgTenantID, "storage", bucket, storagePath)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save file metadata"})
 		return
 	}
+
+	storageURL := buildAbsoluteURL(c, fmt.Sprintf("/api/v1/storage/files/%s/content", pgUUIDToString(dbFile.ID)))
+	dbFile.StorageUrl = &storageURL
 
 	// Parse metadata back
 	var metadataMap map[string]interface{}
@@ -236,6 +254,73 @@ func (h *StorageHandler) GetFileStats(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, response)
+}
+
+// GetFileContent godoc
+// @Summary Get file content
+// @Description Stream a file from object storage
+// @Tags storage
+// @Produce application/octet-stream
+// @Param id path string true "File ID (UUID)"
+// @Success 200 {file} binary
+// @Failure 404 {object} ErrorResponse
+// @Router /storage/files/{id}/content [get]
+// @Security BearerAuth
+func (h *StorageHandler) GetFileContent(c *gin.Context) {
+	tenantID := middleware.GetTenantID(c)
+	fileID := c.Param("id")
+
+	pgTenantID, err := toPgUUID(tenantID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid tenant ID format"})
+		return
+	}
+
+	pgFileID, err := toPgUUID(fileID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid file ID format"})
+		return
+	}
+
+	file, err := h.queries.GetFileByID(c.Request.Context(), pgFileID, pgTenantID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "file not found"})
+		return
+	}
+
+	h.streamStoredFile(c, file, "storage")
+}
+
+// ServePublicFile godoc
+// @Summary Get public avatar or logo
+// @Description Stream a public file for avatars and tenant logos
+// @Tags storage
+// @Produce image/jpeg,image/png,image/gif,image/webp,image/svg+xml
+// @Param id path string true "File ID (UUID)"
+// @Success 200 {file} binary
+// @Failure 404 {object} ErrorResponse
+// @Router /storage/public/{id} [get]
+func (h *StorageHandler) ServePublicFile(c *gin.Context) {
+	fileID := c.Param("id")
+
+	pgFileID, err := toPgUUID(fileID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid file ID format"})
+		return
+	}
+
+	file, err := h.queries.GetFileByIDGlobal(c.Request.Context(), pgFileID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "file not found"})
+		return
+	}
+
+	if file.Category == nil || (*file.Category != "user_avatar" && *file.Category != "tenant_logo") {
+		c.JSON(http.StatusForbidden, gin.H{"error": "file is not public"})
+		return
+	}
+
+	h.streamStoredFile(c, file, publicModuleForCategory(file.Category))
 }
 
 // ProxyImage godoc
@@ -349,4 +434,101 @@ func pgUUIDOrEmpty(s *string) pgtype.UUID {
 		return pgtype.UUID{}
 	}
 	return uuid
+}
+
+func (h *StorageHandler) streamStoredFile(c *gin.Context, file database.StorageFile, moduleName string) {
+	reader, objectInfo, err := h.storage.GetObject(
+		c.Request.Context(),
+		file.TenantID,
+		moduleName,
+		stringPtrValueOrEmpty(file.StorageBucket),
+		file.StoragePath,
+	)
+	if err != nil {
+		if file.StorageUrl != nil && isValidPocketBaseURL(*file.StorageUrl) {
+			proxyLegacyURL(c, *file.StorageUrl)
+			return
+		}
+		c.JSON(http.StatusNotFound, gin.H{"error": "file content not available"})
+		return
+	}
+	defer reader.Close()
+
+	contentType := file.MimeType
+	if contentType == "" {
+		contentType = objectInfo.ContentType
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+
+	c.Header("Content-Type", contentType)
+	c.Header("Content-Length", strconv.FormatInt(file.FileSize, 10))
+	c.Header("Cache-Control", "public, max-age=31536000")
+	c.Header("Access-Control-Allow-Origin", "*")
+
+	if _, err := io.Copy(c.Writer, reader); err != nil {
+		c.Abort()
+	}
+}
+
+func publicModuleForCategory(category *string) string {
+	if category == nil {
+		return "storage"
+	}
+	switch *category {
+	case "user_avatar":
+		return "users_avatar"
+	case "tenant_logo":
+		return "tenant_logo"
+	default:
+		return "storage"
+	}
+}
+
+func buildAbsoluteURL(c *gin.Context, path string) string {
+	scheme := "http"
+	if c.Request.TLS != nil {
+		scheme = "https"
+	}
+	if forwardedProto := c.GetHeader("X-Forwarded-Proto"); forwardedProto != "" {
+		scheme = forwardedProto
+	}
+	return fmt.Sprintf("%s://%s%s", scheme, c.Request.Host, path)
+}
+
+func proxyLegacyURL(c *gin.Context, imageURL string) {
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Get(imageURL)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch legacy image"})
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		c.JSON(http.StatusNotFound, gin.H{"error": "legacy image not found"})
+		return
+	}
+
+	contentType := resp.Header.Get("Content-Type")
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+
+	c.Header("Content-Type", contentType)
+	c.Header("Content-Length", resp.Header.Get("Content-Length"))
+	c.Header("Cache-Control", "public, max-age=31536000")
+	c.Header("Access-Control-Allow-Origin", "*")
+
+	if _, err := io.Copy(c.Writer, resp.Body); err != nil {
+		c.Abort()
+	}
+}
+
+func stringPtrValueOrEmpty(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }

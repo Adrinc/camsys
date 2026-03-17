@@ -94,6 +94,27 @@ cd symticketscctv
 docker-compose logs -f backend
 ```
 
+### Arranque Local Rápido del Backend
+
+Para pruebas locales del backend con PostgreSQL, MinIO, Valkey, NATS y PgAdmin en Docker:
+
+```bash
+./scripts/start-backend-local.sh --seed-demo
+```
+
+Si también quieres dejar configurado Claude para el tenant demo:
+
+```bash
+ANTHROPIC_API_KEY=tu_api_key_real ./scripts/start-backend-local.sh --seed-demo --bootstrap-claude
+```
+
+Credenciales demo:
+
+```bash
+email: admin@demo.com
+password: Password123!
+```
+
 ### Instalación Manual (Sin Docker)
 
 ```bash

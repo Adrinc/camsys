@@ -1,24 +1,30 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/symtickets/cctv_server/internal/database"
+	catalogintelligence "github.com/symtickets/cctv_server/internal/intelligence"
 	"github.com/symtickets/cctv_server/internal/middleware"
 )
 
 type InventoryHandler struct {
-	db      *pgxpool.Pool
-	queries *database.Queries
+	db                *pgxpool.Pool
+	queries           *database.Queries
+	catalogEmbeddings *catalogintelligence.CatalogEmbeddingService
 }
 
-func NewInventoryHandler(db *pgxpool.Pool, queries *database.Queries) *InventoryHandler {
+func NewInventoryHandler(db *pgxpool.Pool, queries *database.Queries, catalogEmbeddings *catalogintelligence.CatalogEmbeddingService) *InventoryHandler {
 	return &InventoryHandler{
-		db:      db,
-		queries: queries,
+		db:                db,
+		queries:           queries,
+		catalogEmbeddings: catalogEmbeddings,
 	}
 }
 
@@ -186,7 +192,7 @@ func (h *InventoryHandler) CreateNvrServer(c *gin.Context) {
 	tpvChannels := int32(req.TpvChannels)
 	lprChannels := int32(req.LprChannels)
 	integrationConnections := int32(req.IntegrationConnections)
-	
+
 	params := database.CreateNvrServerParams{
 		TenantID:               pgTenantID,
 		Name:                   req.Name,
@@ -196,7 +202,7 @@ func (h *InventoryHandler) CreateNvrServer(c *gin.Context) {
 		IntegrationConnections: &integrationConnections,
 		CreatedBy:              pgUserID,
 	}
-	
+
 	if req.RamGB > 0 {
 		ramGb := int32(req.RamGB)
 		params.RamGb = &ramGb
@@ -547,34 +553,34 @@ func (h *InventoryHandler) GetCamera(c *gin.Context) {
 
 // CreateCameraRequest represents the request body for creating a camera
 type CreateCameraRequest struct {
-	NvrServerID        string  `json:"nvr_server_id"`
-	SiteID             string  `json:"site_id"`
-	AreaID             string  `json:"area_id"`
-	ModelID            string  `json:"model_id"`
-	Consecutive        int     `json:"consecutive"`
-	Name               string  `json:"name" binding:"required"`
-	Code               string  `json:"code"`
-	CameraType         string  `json:"camera_type"`
-	CameraModelName    string  `json:"camera_model_name"`
-	Generation         string  `json:"generation"`
-	IPAddress          string  `json:"ip_address"`
-	MacAddress         string  `json:"mac_address"`
-	Resolution         string  `json:"resolution"`
-	Megapixels         float64 `json:"megapixels"`
-	IPS                int     `json:"ips"`
-	BitrateKbps        int     `json:"bitrate_kbps"`
-	Quality            int     `json:"quality"`
-	FirmwareVersion    string  `json:"firmware_version"`
-	SerialNumber       string  `json:"serial_number"`
-	Area               string  `json:"area"`
-	Zone               string  `json:"zone"`
+	NvrServerID         string  `json:"nvr_server_id"`
+	SiteID              string  `json:"site_id"`
+	AreaID              string  `json:"area_id"`
+	ModelID             string  `json:"model_id"`
+	Consecutive         int     `json:"consecutive"`
+	Name                string  `json:"name" binding:"required"`
+	Code                string  `json:"code"`
+	CameraType          string  `json:"camera_type"`
+	CameraModelName     string  `json:"camera_model_name"`
+	Generation          string  `json:"generation"`
+	IPAddress           string  `json:"ip_address"`
+	MacAddress          string  `json:"mac_address"`
+	Resolution          string  `json:"resolution"`
+	Megapixels          float64 `json:"megapixels"`
+	IPS                 int     `json:"ips"`
+	BitrateKbps         int     `json:"bitrate_kbps"`
+	Quality             int     `json:"quality"`
+	FirmwareVersion     string  `json:"firmware_version"`
+	SerialNumber        string  `json:"serial_number"`
+	Area                string  `json:"area"`
+	Zone                string  `json:"zone"`
 	LocationDescription string  `json:"location_description"`
-	Project            string  `json:"project"`
-	HasCounting        bool    `json:"has_counting"`
-	CountingEnabled    bool    `json:"counting_enabled"`
-	Status             string  `json:"status"`
-	Notes              string  `json:"notes"`
-	Comments           string  `json:"comments"`
+	Project             string  `json:"project"`
+	HasCounting         bool    `json:"has_counting"`
+	CountingEnabled     bool    `json:"counting_enabled"`
+	Status              string  `json:"status"`
+	Notes               string  `json:"notes"`
+	Comments            string  `json:"comments"`
 }
 
 // CreateCamera godoc
@@ -614,7 +620,7 @@ func (h *InventoryHandler) CreateCamera(c *gin.Context) {
 		CountingEnabled: &req.CountingEnabled,
 		CreatedBy:       pgUserID,
 	}
-	
+
 	if req.Consecutive > 0 {
 		consecutive := int32(req.Consecutive)
 		params.Consecutive = &consecutive
@@ -801,6 +807,78 @@ func (h *InventoryHandler) SearchCameras(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, cameras)
+}
+
+// SearchSemanticModels godoc
+// @Summary Semantic search over catalog camera models
+// @Description Uses Gemini embeddings to search global camera models by technical intent
+// @Tags inventory-models
+// @Accept json
+// @Produce json
+// @Param query query string true "Semantic query"
+// @Param limit query int false "Limit" default(10)
+// @Success 200 {array} SemanticModelSearchResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 409 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /inventory/models/search/semantic [get]
+// @Security BearerAuth
+func (h *InventoryHandler) SearchSemanticModels(c *gin.Context) {
+	tenantID := h.getEffectiveTenantID(c)
+	userID := middleware.GetUserID(c)
+	query := strings.TrimSpace(c.Query("query"))
+	if query == "" {
+		query = strings.TrimSpace(c.Query("q"))
+	}
+	limit := getIntQuery(c, "limit", 10)
+	if limit > 25 {
+		limit = 25
+	}
+
+	if query == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "semantic query is required"})
+		return
+	}
+
+	pgTenantID, err := toPgUUID(tenantID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid tenant ID format"})
+		return
+	}
+	pgUserID, err := toPgUUID(userID)
+	if err != nil {
+		pgUserID = pgtype.UUID{}
+	}
+
+	results, err := h.catalogEmbeddings.SearchCameraModels(c.Request.Context(), pgTenantID, pgUserID, query, limit)
+	if err != nil {
+		switch {
+		case errors.Is(err, catalogintelligence.ErrGoogleEmbeddingConfigNotFound):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		case errors.Is(err, catalogintelligence.ErrSemanticIndexEmpty):
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to run semantic model search", "details": err.Error()})
+		}
+		return
+	}
+
+	response := make([]SemanticModelSearchResponse, len(results))
+	for i, result := range results {
+		response[i] = SemanticModelSearchResponse{
+			ModelID:         result.ModelID,
+			BrandName:       result.BrandName,
+			ModelName:       result.ModelName,
+			PartNumber:      result.PartNumber,
+			DatasheetURL:    result.DatasheetURL,
+			ImageURL:        result.ImageURL,
+			ContentSummary:  result.ContentSummary,
+			Distance:        result.Distance,
+			SimilarityScore: result.SimilarityScore,
+		}
+	}
+
+	c.JSON(http.StatusOK, response)
 }
 
 // =============================================

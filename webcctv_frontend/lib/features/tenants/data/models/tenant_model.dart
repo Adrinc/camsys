@@ -1,3 +1,5 @@
+import '../../../../core/config/app_config.dart';
+
 /// Modelo de datos para un Tenant (Empresa)
 class TenantModel {
   final String id;
@@ -115,7 +117,7 @@ class TenantModel {
       postalCode:
           settings['postal_code'] as String? ?? json['postal_code'] as String?,
       country: settings['country'] as String? ?? json['country'] as String?,
-      logoUrl: json['logo_url'] as String?,
+      logoUrl: AppConfig.getProxiedImageUrl(json['logo_url'] as String?),
       primaryColor: json['primary_color'] as String? ?? '#1976D2',
       secondaryColor: json['secondary_color'] as String? ??
           settings['secondary_color'] as String?,

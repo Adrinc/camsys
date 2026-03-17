@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/app_config.dart';
 
 /// Modo de tema soportado
 enum CompanyThemeMode {
@@ -119,7 +120,9 @@ class Company {
       code: json['code'],
       slug: json['slug'],
       domain: json['domain'],
-      logoUrl: json['logo_url'] ?? json['logoUrl'],
+      logoUrl: AppConfig.getProxiedImageUrl(
+        json['logo_url'] ?? json['logoUrl'],
+      ),
       primaryColor: json['primary_color'] ?? json['primaryColor'] ?? '#1976D2',
       secondaryColor: settings['secondary_color'] ??
           json['secondary_color'] ??

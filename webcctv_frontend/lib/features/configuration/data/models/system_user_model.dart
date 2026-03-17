@@ -1,3 +1,5 @@
+import '../../../../core/config/app_config.dart';
+
 /// Modelo de usuario para gestión del sistema
 class SystemUser {
   final String id;
@@ -46,7 +48,7 @@ class SystemUser {
       firstName: json['first_name'] as String,
       lastName: json['last_name'] as String,
       phone: json['phone'] as String?,
-      avatarUrl: json['avatar_url'] as String?,
+      avatarUrl: AppConfig.getProxiedImageUrl(json['avatar_url'] as String?),
       isActive: json['is_active'] as bool? ?? true,
       emailVerified: json['email_verified'] as bool? ?? false,
       lastLoginAt: json['last_login_at'] as String?,

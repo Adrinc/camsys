@@ -1,32 +1,41 @@
 package handlers
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/symtickets/cctv_server/internal/clients"
 	"github.com/symtickets/cctv_server/internal/database"
 	"github.com/symtickets/cctv_server/internal/middleware"
+	objectstorage "github.com/symtickets/cctv_server/internal/storage"
 )
 
 type UserHandler struct {
 	db       *pgxpool.Pool
 	queries  *database.Queries
 	pbClient *clients.PocketbaseClient
+	storage  *objectstorage.MinIOService
 }
 
-func NewUserHandler(db *pgxpool.Pool, queries *database.Queries, pbClient *clients.PocketbaseClient) *UserHandler {
+func NewUserHandler(db *pgxpool.Pool, queries *database.Queries, pbClient *clients.PocketbaseClient, storage *objectstorage.MinIOService) *UserHandler {
 	return &UserHandler{
 		db:       db,
 		queries:  queries,
 		pbClient: pbClient,
+		storage:  storage,
 	}
 }
 
@@ -648,83 +657,66 @@ func (h *UserHandler) UploadUserAvatar(c *gin.Context) {
 		}
 	}
 
-	// Subir o actualizar en PocketBase
-	metadata := map[string]string{
-		"user_id":     userID,
-		"description": description,
-	}
-	if firstName != "" {
-		metadata["first_name"] = firstName
-	}
-	if lastName != "" {
-		metadata["last_name"] = lastName
-	}
-
-	var pbClientToUse *clients.PocketbaseClient
-
-	// Buscar configuración "AvatarUser" en la base de datos
-	storageConfig, errConfig := h.queries.GetStorageConfigByName(c.Request.Context(), pgTenantID, "AvatarUser")
-
-	if errConfig == nil {
-		// Configuración encontrada, instanciar cliente específico
-		baseURL := ""
-		if storageConfig.BaseUrl != nil && *storageConfig.BaseUrl != "" {
-			baseURL = *storageConfig.BaseUrl
-		} else if storageConfig.Host != nil {
-			host := *storageConfig.Host
-			port := int32(8090)
-			if storageConfig.Port != nil {
-				port = *storageConfig.Port
-			}
-			baseURL = fmt.Sprintf("http://%s:%d", host, port)
-		}
-
-		if baseURL != "" {
-			pbClientToUse = clients.NewPocketbaseClient(baseURL)
-
-			// Autenticación
-			if storageConfig.Username != nil && storageConfig.PasswordText != nil {
-				if err := pbClientToUse.Authenticate(*storageConfig.Username, *storageConfig.PasswordText); err != nil {
-					// Si falla la autenticación con la config personalizada, loguear y quizás fallar la request
-					// Por seguridad, fallamos la request en lugar de hacer fallback silencioso si la config existe explícitamente
-					c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to authenticate with storage config: %v", err)})
-					return
-				}
-			}
-
-			collection := "users_avatars"
-			if storageConfig.BucketName != nil && *storageConfig.BucketName != "" {
-				collection = *storageConfig.BucketName
-			}
-			pbClientToUse.SetCollectionName(collection)
-		}
-	}
-
-	// Si no se configuró cliente específico, usar el global (Legacy/Fallback)
-	if pbClientToUse == nil {
-		h.pbClient.SetCollectionName("users_avatars")
-		pbClientToUse = h.pbClient
-	}
-
-	var pbResp *clients.PocketbaseFileResponse
-
-	// Buscar si ya existe un avatar para este usuario
-	existingAvatar, _ := pbClientToUse.FindAvatarByUserID(userID)
-
-	if existingAvatar != nil {
-		// Actualizar registro existente
-		pbResp, err = pbClientToUse.UpdateFile(existingAvatar.ID, file, header, metadata)
-	} else {
-		// Crear nuevo registro
-		pbResp, err = pbClientToUse.UploadFile(file, header, metadata)
-	}
-
+	fileBytes, err := io.ReadAll(file)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to store avatar: %v", err)})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read avatar file"})
 		return
 	}
 
-	avatarURL := pbResp.URL
+	fileHash := sha256.Sum256(fileBytes)
+	fileHashHex := hex.EncodeToString(fileHash[:])
+	extension := filepath.Ext(header.Filename)
+	objectFileName := fmt.Sprintf("%s%s", uuid.New().String(), extension)
+	objectPath := fmt.Sprintf("tenants/%s/avatars/%s/%s", targetTenantID, userID, objectFileName)
+
+	metadata := map[string]interface{}{
+		"user_id":       userID,
+		"description":   description,
+		"first_name":    firstName,
+		"last_name":     lastName,
+		"original_name": header.Filename,
+	}
+	metadataJSON, _ := json.Marshal(metadata)
+
+	storedObject, err := h.storage.UploadObject(
+		c.Request.Context(),
+		pgTenantID,
+		"users_avatar",
+		objectPath,
+		contentType,
+		fileBytes,
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to store avatar in minio: %v", err)})
+		return
+	}
+
+	category := "user_avatar"
+	entityType := "users"
+	dbFile, err := h.queries.CreateFile(c.Request.Context(), database.CreateFileParams{
+		TenantID:          pgTenantID,
+		Filename:          objectFileName,
+		OriginalFilename:  header.Filename,
+		MimeType:          contentType,
+		FileSize:          int64(len(fileBytes)),
+		FileHash:          &fileHashHex,
+		StorageProvider:   &storedObject.Provider,
+		StorageBucket:     &storedObject.Bucket,
+		StoragePath:       objectPath,
+		StorageUrl:        nil,
+		Category:          &category,
+		RelatedEntityType: &entityType,
+		RelatedEntityID:   pgUserID,
+		Metadata:          metadataJSON,
+		UploadedBy:        pgUserID,
+	})
+	if err != nil {
+		_ = h.storage.DeleteObject(c.Request.Context(), pgTenantID, "users_avatar", storedObject.Bucket, objectPath)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to save avatar metadata: %v", err)})
+		return
+	}
+
+	avatarURL := buildAbsoluteURL(c, fmt.Sprintf("/api/v1/storage/public/%s", pgUUIDToString(dbFile.ID)))
 
 	// Log para debugging
 	log.Printf("[DEBUG] Updating avatar for user_id=%s, tenant_id=%s, avatar_url=%s", userID, targetTenantID, avatarURL)
@@ -733,10 +725,8 @@ func (h *UserHandler) UploadUserAvatar(c *gin.Context) {
 	existingUser, err := h.queries.GetUserByID(c.Request.Context(), pgUserID, pgTenantID)
 	if err != nil {
 		log.Printf("[ERROR] User not found for avatar update: %v (user_id=%s, tenant_id=%s)", err, userID, targetTenantID)
-		// Intentar limpiar el archivo subido si el usuario no existe
-		if existingAvatar != nil {
-			_ = pbClientToUse.DeleteFile(existingAvatar.ID)
-		}
+		_ = h.storage.DeleteObject(c.Request.Context(), pgTenantID, "users_avatar", storedObject.Bucket, objectPath)
+		_ = h.queries.DeleteFile(c.Request.Context(), dbFile.ID, pgTenantID)
 		c.JSON(http.StatusNotFound, gin.H{
 			"error":   "user not found",
 			"details": fmt.Sprintf("User %s does not exist in tenant %s", userID, targetTenantID),
@@ -750,9 +740,13 @@ func (h *UserHandler) UploadUserAvatar(c *gin.Context) {
 	user, err := h.queries.UpdateUserAvatar(c.Request.Context(), pgUserID, pgTenantID, &avatarURL)
 	if err != nil {
 		log.Printf("[ERROR] Failed to update user avatar in DB: %v (user_id=%s, tenant_id=%s)", err, userID, targetTenantID)
+		_ = h.storage.DeleteObject(c.Request.Context(), pgTenantID, "users_avatar", storedObject.Bucket, objectPath)
+		_ = h.queries.DeleteFile(c.Request.Context(), dbFile.ID, pgTenantID)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to update user avatar in database: %v", err)})
 		return
 	}
+
+	h.deleteEntityFilesByCategory(c, pgTenantID, pgUserID, category, dbFile.ID, "users_avatar")
 
 	// Retornar usuario actualizado
 	var lastLogin *string
@@ -810,12 +804,10 @@ func (h *UserHandler) DeleteUserAvatar(c *gin.Context) {
 		return
 	}
 
-	// TODO: Eliminar archivo de PocketBase (requiere guardar el ID del archivo, no solo la URL)
-	// Por ahora solo limpiamos la URL en la DB
+	h.deleteEntityFilesByCategory(c, pgTenantID, pgUserID, "user_avatar", pgtype.UUID{}, "users_avatar")
 
 	// Actualizar usuario sin avatar
-	nilStr := ""
-	user, err := h.queries.UpdateUserAvatar(c.Request.Context(), pgUserID, pgTenantID, &nilStr)
+	user, err := h.queries.UpdateUserAvatar(c.Request.Context(), pgUserID, pgTenantID, nil)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete user avatar"})
 		return
@@ -895,4 +887,31 @@ func (h *UserHandler) convertUsersToResponse(users []database.ListAllUsersGlobal
 		}
 	}
 	return responses
+}
+
+func (h *UserHandler) deleteEntityFilesByCategory(
+	c *gin.Context,
+	tenantID pgtype.UUID,
+	entityID pgtype.UUID,
+	category string,
+	keepFileID pgtype.UUID,
+	moduleName string,
+) {
+	entityType := "users"
+	files, err := h.queries.ListFilesByEntity(c.Request.Context(), tenantID, &entityType, entityID)
+	if err != nil {
+		return
+	}
+
+	for _, file := range files {
+		if file.Category == nil || *file.Category != category {
+			continue
+		}
+		if keepFileID.Valid && file.ID == keepFileID {
+			continue
+		}
+
+		_ = h.storage.DeleteObject(c.Request.Context(), tenantID, moduleName, stringValue(file.StorageBucket), file.StoragePath)
+		_ = h.queries.DeleteFile(c.Request.Context(), file.ID, tenantID)
+	}
 }

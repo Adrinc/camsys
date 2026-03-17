@@ -107,7 +107,8 @@ class InventoryProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _nvrServers = await _dataSource.getNvrServers(tenantId: _selectedTenantId);
+      _nvrServers =
+          await _dataSource.getNvrServers(tenantId: _selectedTenantId);
     } catch (e) {
       _error = 'Error al cargar servidores NVR: $e';
     } finally {
@@ -204,7 +205,8 @@ class InventoryProvider extends ChangeNotifier {
   /// Carga estadísticas de servidores NVR
   Future<void> loadNvrStats() async {
     try {
-      _nvrStats = await _dataSource.getNvrServerStats(tenantId: _selectedTenantId);
+      _nvrStats =
+          await _dataSource.getNvrServerStats(tenantId: _selectedTenantId);
       notifyListeners();
     } catch (e) {
       debugPrint('Error al cargar estadísticas NVR: $e');
@@ -311,7 +313,8 @@ class InventoryProvider extends ChangeNotifier {
   /// Carga estadísticas de cámaras
   Future<void> loadCameraStats() async {
     try {
-      _cameraStats = await _dataSource.getCameraStats(tenantId: _selectedTenantId);
+      _cameraStats =
+          await _dataSource.getCameraStats(tenantId: _selectedTenantId);
       notifyListeners();
     } catch (e) {
       debugPrint('Error al cargar estadísticas de cámaras: $e');
@@ -347,7 +350,8 @@ class InventoryProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _executiveSummary = await _dataSource.getExecutiveSummary(tenantId: _selectedTenantId);
+      _executiveSummary =
+          await _dataSource.getExecutiveSummary(tenantId: _selectedTenantId);
     } catch (e) {
       _error = 'Error al cargar resumen: $e';
     } finally {
@@ -365,7 +369,8 @@ class InventoryProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _importBatches = await _dataSource.getImportBatches(limit: limit, offset: offset);
+      _importBatches =
+          await _dataSource.getImportBatches(limit: limit, offset: offset);
     } catch (e) {
       _error = 'Error al cargar lotes: $e';
     } finally {
@@ -475,6 +480,28 @@ class InventoryProvider extends ChangeNotifier {
       );
     } catch (e) {
       _error = 'Error al validar datos: $e';
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> analyzeImportAssistant({
+    String? sourceFilename,
+    String? sourceType,
+    List<String>? sheetNames,
+    List<String>? headers,
+    List<Map<String, dynamic>>? sampleData,
+  }) async {
+    try {
+      return await _dataSource.analyzeImportAssistant(
+        sourceFilename: sourceFilename,
+        sourceType: sourceType,
+        sheetNames: sheetNames,
+        headers: headers,
+        sampleData: sampleData,
+      );
+    } catch (e) {
+      _error = 'Error al analizar importacion: $e';
       notifyListeners();
       return null;
     }

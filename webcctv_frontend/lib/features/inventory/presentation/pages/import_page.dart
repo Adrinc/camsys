@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:excel/excel.dart' as xl;
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:csv/csv.dart';
@@ -21,6 +22,10 @@ class _ImportPageState extends State<ImportPage> {
   PlatformFile? _selectedFile;
   List<List<dynamic>>? _parsedData;
   List<String>? _headers;
+  List<Map<String, dynamic>> _excelNvrData = [];
+  List<Map<String, dynamic>> _excelCameraData = [];
+  List<String> _excelSheetNames = [];
+  Map<String, dynamic>? _assistantAnalysis;
 
   // Paso 2: Configuración
   String _targetTable = 'cameras';
@@ -72,6 +77,10 @@ class _ImportPageState extends State<ImportPage> {
   List<String> get _availableFields =>
       _targetTable == 'cameras' ? _cameraFields : _nvrFields;
 
+  bool get _isExcelWorkbook =>
+      _selectedFile != null &&
+      (_selectedFile!.extension == 'xlsx' || _selectedFile!.extension == 'xls');
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -92,7 +101,8 @@ class _ImportPageState extends State<ImportPage> {
                     onPressed: details.onStepContinue,
                     child: Text(_currentStep == 2 ? 'Validar' : 'Continuar'),
                   ),
-                if (_currentStep == 3 && _validationResult?.isValid == true)
+                if (_currentStep == 3 &&
+                    (_validationResult?.isValid == true || _isExcelWorkbook))
                   ElevatedButton(
                     onPressed: _isImporting ? null : _startImport,
                     child: _isImporting
@@ -193,6 +203,10 @@ class _ImportPageState extends State<ImportPage> {
                     _selectedFile = null;
                     _parsedData = null;
                     _headers = null;
+                    _excelNvrData = [];
+                    _excelCameraData = [];
+                    _excelSheetNames = [];
+                    _assistantAnalysis = null;
                   });
                 },
               ),
@@ -236,11 +250,126 @@ class _ImportPageState extends State<ImportPage> {
             ),
           ),
         ],
+
+        if (_isExcelWorkbook &&
+            (_excelNvrData.isNotEmpty || _excelCameraData.isNotEmpty)) ...[
+          const SizedBox(height: 16),
+          Card(
+            color: Colors.blue[50],
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Plantilla Excel detectada',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('NVRs encontrados: ${_excelNvrData.length}'),
+                  Text('Cámaras encontradas: ${_excelCameraData.length}'),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Este archivo se importará en modo automático: primero NVRs y después cámaras.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (_isExcelWorkbook &&
+            (_excelNvrData.isNotEmpty || _excelCameraData.isNotEmpty)) ...[
+          const SizedBox(height: 16),
+          Card(
+            color: Colors.blue[50],
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Plantilla Excel detectada',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('NVRs encontrados: ${_excelNvrData.length}'),
+                  Text('Cámaras encontradas: ${_excelCameraData.length}'),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Este archivo se importará en modo automático: primero NVRs y después cámaras.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (_assistantAnalysis != null) ...[
+          const SizedBox(height: 16),
+          Card(
+            color: Colors.amber[50],
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Asistente de importación: ${_assistantAnalysis!['template_name'] ?? 'sin plantilla'}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Confianza: ${((_assistantAnalysis!['confidence'] ?? 0.0) as num).toStringAsFixed(2)} | Modo: ${_assistantAnalysis!['mode'] ?? 'manual'}',
+                  ),
+                  if ((_assistantAnalysis!['model_used'] ?? '')
+                      .toString()
+                      .isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Modelo: ${_assistantAnalysis!['model_used']}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
+                  if ((_assistantAnalysis!['analysis_id'] ?? '')
+                      .toString()
+                      .isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Análisis: ${_assistantAnalysis!['analysis_id']}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  ...((_assistantAnalysis!['findings'] as List?) ?? const [])
+                      .map((finding) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text('• $finding'),
+                          )),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
 
   Widget _buildConfigurationStep() {
+    if (_isExcelWorkbook) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'El archivo Excel de Skyworks usa mapeo automático.',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'No necesitas asignar columnas manualmente. El sistema usará las hojas de NVRs y Cámaras para poblar inventario.',
+          ),
+        ],
+      );
+    }
+
     if (_headers == null) {
       return const Text('Primero selecciona un archivo');
     }
@@ -339,6 +468,22 @@ class _ImportPageState extends State<ImportPage> {
   }
 
   Widget _buildValidationStep() {
+    if (_isExcelWorkbook) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'El archivo Excel ya fue reconocido y normalizado.',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La validación se realizará durante la creación y procesamiento de los lotes de importación.',
+          ),
+        ],
+      );
+    }
+
     if (_isValidating) {
       return const Center(
         child: Column(
@@ -455,9 +600,21 @@ class _ImportPageState extends State<ImportPage> {
         const SizedBox(height: 16),
         _buildSummaryRow('Archivo', _selectedFile?.name ?? '-'),
         _buildSummaryRow(
-            'Tipo', _targetTable == 'cameras' ? 'Cámaras' : 'Servidores NVR'),
-        _buildSummaryRow('Registros', '${(_parsedData?.length ?? 1) - 1}'),
-        _buildSummaryRow('Columnas mapeadas', '${_columnMapping.length}'),
+          'Tipo',
+          _isExcelWorkbook
+              ? 'Excel Skyworks (NVRs + Cámaras)'
+              : (_targetTable == 'cameras' ? 'Cámaras' : 'Servidores NVR'),
+        ),
+        _buildSummaryRow(
+          'Registros',
+          _isExcelWorkbook
+              ? '${_excelNvrData.length + _excelCameraData.length}'
+              : '${(_parsedData?.length ?? 1) - 1}',
+        ),
+        _buildSummaryRow(
+          'Columnas mapeadas',
+          _isExcelWorkbook ? 'Automático' : '${_columnMapping.length}',
+        ),
         const SizedBox(height: 16),
         const Text(
           'Presiona "Iniciar Importación" para comenzar el proceso.',
@@ -529,15 +686,7 @@ class _ImportPageState extends State<ImportPage> {
       if (file.extension == 'csv') {
         await _parseCSV(file);
       } else {
-        // Para Excel, necesitaríamos una librería adicional
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Por ahora solo se soporta CSV. Soporte para Excel próximamente.'),
-            ),
-          );
-        }
+        await _parseExcel(file);
       }
     }
   }
@@ -555,8 +704,21 @@ class _ImportPageState extends State<ImportPage> {
           _headers = rows.first.map((e) => e.toString()).toList();
           _parsedData = rows;
         });
+        await _analyzeWithAssistant(
+          sourceFilename: file.name,
+          sourceType: 'csv',
+          headers: _headers,
+          sampleData: rows.skip(1).take(3).map((row) {
+            final map = <String, dynamic>{};
+            for (int i = 0; i < _headers!.length; i++) {
+              map[_headers![i]] = row.length > i ? row[i] : null;
+            }
+            return map;
+          }).toList(),
+        );
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error al parsear CSV: $e')),
       );
@@ -565,10 +727,16 @@ class _ImportPageState extends State<ImportPage> {
 
   void _onStepContinue() {
     if (_currentStep == 0) {
-      if (_selectedFile == null || _parsedData == null) {
+      final hasExcelData = _isExcelWorkbook &&
+          (_excelNvrData.isNotEmpty || _excelCameraData.isNotEmpty);
+      if (_selectedFile == null || (_parsedData == null && !hasExcelData)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Selecciona un archivo primero')),
         );
+        return;
+      }
+      if (hasExcelData) {
+        setState(() => _currentStep = 3);
         return;
       }
     } else if (_currentStep == 1) {
@@ -642,6 +810,12 @@ class _ImportPageState extends State<ImportPage> {
     try {
       final provider = context.read<InventoryProvider>();
 
+      if (_isExcelWorkbook) {
+        await _startExcelImport(provider);
+        setState(() => _isImporting = false);
+        return;
+      }
+
       // Convertir datos a formato esperado
       final data = _parsedData!.skip(1).map((row) {
         final Map<String, dynamic> rowMap = {};
@@ -677,5 +851,201 @@ class _ImportPageState extends State<ImportPage> {
         );
       }
     }
+  }
+
+  Future<void> _parseExcel(PlatformFile file) async {
+    try {
+      final bytes = file.bytes;
+      if (bytes == null) return;
+
+      final workbook = xl.Excel.decodeBytes(bytes);
+      _excelSheetNames = workbook.tables.keys.toList();
+      final nvrRows = _extractSkyworksNvrs(workbook);
+      final cameraRows = _extractSkyworksCameras(workbook);
+
+      setState(() {
+        _excelNvrData = nvrRows;
+        _excelCameraData = cameraRows;
+        _parsedData = null;
+        _headers = null;
+      });
+      await _analyzeWithAssistant(
+        sourceFilename: file.name,
+        sourceType: 'excel',
+        sheetNames: _excelSheetNames,
+        sampleData: [...nvrRows.take(2), ...cameraRows.take(3)],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error al parsear Excel: $e')),
+      );
+    }
+  }
+
+  List<Map<String, dynamic>> _extractSkyworksNvrs(xl.Excel workbook) {
+    final sheet = workbook.tables['NVRs'];
+    if (sheet == null) return [];
+
+    final rows = <Map<String, dynamic>>[];
+    for (int i = 1; i < sheet.maxRows; i++) {
+      final row = sheet.row(i);
+      final name = _cellString(row, 0);
+      if (name.isEmpty) continue;
+
+      rows.add({
+        'name': name,
+        'code': name,
+        'model': _cellString(row, 1),
+        'location_description': _cellString(row, 2),
+        'service_tag': _cellString(row, 3),
+        'service_code': _cellString(row, 4),
+        'launch_date': _cellString(row, 5),
+        'warranty_expiry_date': _cellString(row, 6),
+        'os_name': _cellString(row, 8),
+        'ram_gb': _extractNumber(_cellString(row, 9)),
+        'processor': _cellString(row, 10),
+        'ip_address': _cellString(row, 12),
+        'subnet_mask': _cellString(row, 13),
+        'gateway': _cellString(row, 14),
+        'mac_address': _cellString(row, 15),
+        'recording_days': _extractNumber(_cellString(row, 20)),
+        'total_licenses': _extractNumber(_cellString(row, 21)),
+        'vms_version': _cellString(row, 22),
+        'vms_server_id': _cellString(row, 23),
+        'edition': _cellString(row, 24),
+        'used_licenses': _extractNumber(_cellString(row, 25)),
+        'camera_channels': _extractNumber(_cellString(row, 28)),
+        'license_type': _cellString(row, 24),
+        'license_expiry': 'ilimitada',
+        'import_source': 'skyworks_excel',
+        'sheet_name': 'NVRs',
+        'project': 'Skyworks',
+      });
+    }
+    return rows;
+  }
+
+  List<Map<String, dynamic>> _extractSkyworksCameras(xl.Excel workbook) {
+    final rows = <Map<String, dynamic>>[];
+    for (final sheetName in const ['Camaras P1', 'Camaras M3']) {
+      final sheet = workbook.tables[sheetName];
+      if (sheet == null) continue;
+
+      for (int i = 1; i < sheet.maxRows; i++) {
+        final row = sheet.row(i);
+        final name = _cellString(row, 9);
+        final ip = _cellString(row, 13);
+        if (name.isEmpty && ip.isEmpty) continue;
+
+        rows.add({
+          'consecutive': _extractNumber(_cellString(row, 0)),
+          'camera_type': _cellString(row, 1),
+          'megapixels': _extractDecimal(_cellString(row, 2)),
+          'area': _cellString(row, 4),
+          'zone': _cellString(row, 5),
+          'location_description': _cellString(row, 6),
+          'nvr_ip_address': _cellString(row, 7),
+          'nvr_name': _cellString(row, 8),
+          'name': name,
+          'camera_model_name': _cellString(row, 10),
+          'generation': _cellString(row, 11),
+          'ip_address': ip,
+          'mac_address': _cellString(row, 14),
+          'firmware_version': _cellString(row, 15),
+          'serial_number': _cellString(row, 16),
+          'bitrate_kbps': _extractNumber(_cellString(row, 17)),
+          'resolution': _cellString(row, 18),
+          'quality': _extractNumber(_cellString(row, 19)),
+          'ips': _extractNumber(_cellString(row, 20)),
+          'comments': _cellString(row, 21),
+          'project': _cellString(row, 22).isNotEmpty
+              ? _cellString(row, 22)
+              : (sheetName.contains('P1') ? 'P1' : 'M3'),
+          'import_source': 'skyworks_excel',
+          'sheet_name': sheetName,
+          'source_camera_type': _cellString(row, 10),
+        });
+      }
+    }
+    return rows;
+  }
+
+  Future<void> _startExcelImport(InventoryProvider provider) async {
+    final batchPrefix = DateTime.now().toIso8601String().substring(0, 16);
+
+    if (_excelNvrData.isNotEmpty) {
+      final nvrBatch = await provider.createImportBatch(
+        batchName: 'Skyworks NVRs $batchPrefix',
+        sourceType: 'excel',
+        sourceFilename: _selectedFile!.name,
+        targetTable: 'nvr_servers',
+        columnMapping: const {'name': 'name'},
+        data: _excelNvrData,
+      );
+      if (nvrBatch != null) {
+        await provider.processImportBatch(nvrBatch.id);
+      }
+    }
+
+    if (_excelCameraData.isNotEmpty) {
+      final cameraBatch = await provider.createImportBatch(
+        batchName: 'Skyworks Camaras $batchPrefix',
+        sourceType: 'excel',
+        sourceFilename: _selectedFile!.name,
+        targetTable: 'cameras',
+        columnMapping: const {'name': 'name'},
+        data: _excelCameraData,
+      );
+      if (cameraBatch != null) {
+        await provider.processImportBatch(cameraBatch.id);
+        setState(() => _createdBatch = cameraBatch);
+      }
+    }
+  }
+
+  String _cellString(List<xl.Data?> row, int index) {
+    if (index >= row.length) return '';
+    final value = row[index]?.value;
+    return value?.toString().trim() ?? '';
+  }
+
+  int? _extractNumber(String value) {
+    final normalized = value
+        .toLowerCase()
+        .replaceAll('kbps', '')
+        .replaceAll('gb', '')
+        .replaceAll('tb', '')
+        .replaceAll(',', '')
+        .trim();
+    if (normalized.isEmpty) return null;
+    return double.tryParse(normalized)?.round();
+  }
+
+  double? _extractDecimal(String value) {
+    final normalized = value.replaceAll(',', '.').trim();
+    if (normalized.isEmpty) return null;
+    return double.tryParse(normalized);
+  }
+
+  Future<void> _analyzeWithAssistant({
+    String? sourceFilename,
+    String? sourceType,
+    List<String>? sheetNames,
+    List<String>? headers,
+    List<Map<String, dynamic>>? sampleData,
+  }) async {
+    final provider = context.read<InventoryProvider>();
+    final analysis = await provider.analyzeImportAssistant(
+      sourceFilename: sourceFilename,
+      sourceType: sourceType,
+      sheetNames: sheetNames,
+      headers: headers,
+      sampleData: sampleData,
+    );
+    if (!mounted) return;
+    setState(() {
+      _assistantAnalysis = analysis;
+    });
   }
 }

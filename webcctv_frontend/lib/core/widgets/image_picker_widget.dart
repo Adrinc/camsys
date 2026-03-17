@@ -25,11 +25,7 @@ class ImagePickerWidget extends StatelessWidget {
   /// Construye URL absoluta cuando el backend retorna rutas relativas
   String? _buildFullImageUrl() {
     if (existingImageUrl == null || existingImageUrl!.isEmpty) return null;
-    if (existingImageUrl!.startsWith('http://') ||
-        existingImageUrl!.startsWith('https://')) {
-      return existingImageUrl;
-    }
-    final fullUrl = '${AppConfig.serverUrl}${existingImageUrl!}';
+    final fullUrl = AppConfig.getProxiedImageUrl(existingImageUrl);
     if (kDebugMode) {
       debugPrint('🖼️ [ImagePickerWidget] URL construida: $fullUrl');
     }

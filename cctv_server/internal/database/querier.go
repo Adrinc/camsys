@@ -196,6 +196,7 @@ type Querier interface {
 	// =============================================
 	GetExecutiveSummary(ctx context.Context, tenantID pgtype.UUID) (GetExecutiveSummaryRow, error)
 	GetFileByID(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID) (StorageFile, error)
+	GetFileByIDGlobal(ctx context.Context, id pgtype.UUID) (StorageFile, error)
 	GetFileProcessing(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID) (StorageFileProcessing, error)
 	GetImportBatchByID(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID) (GetImportBatchByIDRow, error)
 	GetImportBatchItemByID(ctx context.Context, iD pgtype.UUID, tenantID pgtype.UUID) (InventoryImportBatchItem, error)
@@ -347,7 +348,7 @@ type Querier interface {
 	ListPermissionsByScope(ctx context.Context, scope *string) ([]AuthPermission, error)
 	// internal/database/queries/policies.sql
 	// Queries para módulo de pólizas y relación con activos
-	ListPoliciesByTenant(ctx context.Context, tenantID pgtype.UUID, column2 string, column3 string, column4 string, limit int32, offset int32) ([]ListPoliciesByTenantRow, error)
+	ListPoliciesByTenant(ctx context.Context, tenantID pgtype.UUID, column2 interface{}, column3 interface{}, column4 interface{}, limit int32, offset int32) ([]ListPoliciesByTenantRow, error)
 	ListPolicyAssets(ctx context.Context, policyID pgtype.UUID, tenantID pgtype.UUID) ([]ListPolicyAssetsRow, error)
 	ListPromptTemplates(ctx context.Context, tenantID pgtype.UUID) ([]IntelligencePromptTemplate, error)
 	ListPromptTemplatesByCategory(ctx context.Context, category string, tenantID pgtype.UUID) ([]IntelligencePromptTemplate, error)

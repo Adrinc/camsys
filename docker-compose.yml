@@ -1,27 +1,26 @@
 # docker-compose.yml
 # Stack local para desarrollo de SyMTickets CCTV
-# Servicios: PostgreSQL + Valkey (caché) + NATS (messaging) + PocketBase (multimedia)
-
-version: "3.9"
+# Servicios: PostgreSQL + Valkey + NATS + MinIO + PgAdmin
+# PocketBase queda solo como soporte legacy opcional para rescate histórico.
 
 services:
   # ============================================
-  # Base de Datos - PostgreSQL 16
+  # Base de Datos - PostgreSQL 16 + pgvector
   # ============================================
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: symtickets-postgres
     environment:
-      POSTGRES_USER: ${DB_USER:-symtickets}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-symtickets_dev_password}
-      POSTGRES_DB: ${DB_NAME:-symtickets_db}
+      POSTGRES_USER: ${DATABASE_USER:-postgres}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-joselo1341}
+      POSTGRES_DB: ${DATABASE_NAME:-symtickets}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=es_ES.UTF-8"
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${DATABASE_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-symtickets}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,7 +35,7 @@ services:
     container_name: symtickets-migrate
     command:
       - "-path=/migrations"
-      - "-database=postgresql://${DB_USER:-symtickets}:${DB_PASSWORD:-symtickets_dev_password}@postgres:5432/${DB_NAME:-symtickets_db}?sslmode=disable"
+      - "-database=postgresql://${DATABASE_USER:-postgres}:${DATABASE_PASSWORD:-joselo1341}@postgres:5432/${DATABASE_NAME:-symtickets}?sslmode=disable"
       - "up"
     volumes:
       - ./migrations:/migrations
@@ -55,7 +54,7 @@ services:
     image: eqalpha/keydb:latest  # Valkey compatible image
     container_name: symtickets-valkey
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - valkey_data:/data
     command: keydb-server --save 60 1000
@@ -77,8 +76,8 @@ services:
     image: nats:latest
     container_name: symtickets-nats
     ports:
-      - "4222:4222"    # Client port
-      - "8222:8222"    # Management port
+      - "${NATS_CLIENT_PORT:-4222}:4222"
+      - "${NATS_MONITOR_PORT:-8222}:8222"
     command: ["-js", "-sd", "/data"]
     volumes:
       - nats_data:/data
@@ -91,13 +90,36 @@ services:
       - symtickets-network
 
   # ============================================
-  # Multimedia - PocketBase
+  # Object Storage - MinIO
+  # ============================================
+  minio:
+    image: minio/minio:latest
+    container_name: symtickets-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - symtickets-network
+
+  # ============================================
+  # Legacy Multimedia - PocketBase (opcional)
   # ============================================
   pocketbase:
     image: ghcr.io/muchobien/pocketbase:latest
     container_name: symtickets-pocketbase
     ports:
-      - "8090:8090"
+      - "${POCKETBASE_PORT:-8090}:8090"
     volumes:
       - pocketbase_data:/pb_data
     environment:
@@ -111,6 +133,8 @@ services:
       retries: 5
     networks:
       - symtickets-network
+    profiles:
+      - legacy
 
   # ============================================
   # PgAdmin - Interfaz PostgreSQL (Opcional)
@@ -122,7 +146,7 @@ services:
       PGADMIN_DEFAULT_EMAIL: admin@symtickets.local
       PGADMIN_DEFAULT_PASSWORD: admin
     ports:
-      - "5050:80"
+      - "${PGADMIN_PORT:-5050}:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
     networks:
@@ -137,6 +161,8 @@ volumes:
   valkey_data:
     driver: local
   nats_data:
+    driver: local
+  minio_data:
     driver: local
   pocketbase_data:
     driver: local
@@ -161,11 +187,13 @@ networks:
 #    docker-compose logs -f
 #
 # 4. Acceder a servicios:
-#    - PostgreSQL: localhost:5432 (psql -U symtickets -h localhost -d symtickets_db)
-#    - Valkey: localhost:6379 (valkey-cli -h localhost)
-#    - NATS: localhost:4222 (nats-cli -s nats://localhost:4222)
-#    - PgAdmin: http://localhost:5050 (admin@symtickets.local / admin)
-#    - PocketBase: http://localhost:8090 (/admin/)
+#    - PostgreSQL: localhost:${DATABASE_PORT:-5433} (psql -U ${DATABASE_USER:-postgres} -h localhost -p ${DATABASE_PORT:-5433} -d ${DATABASE_NAME:-symtickets})
+#    - Valkey: localhost:${REDIS_PORT:-6379}
+#    - NATS: localhost:${NATS_CLIENT_PORT:-4222}
+#    - MinIO API: http://localhost:${MINIO_API_PORT:-9000}
+#    - MinIO Console: http://localhost:${MINIO_CONSOLE_PORT:-9001}
+#    - PgAdmin: http://localhost:${PGADMIN_PORT:-5050} (admin@symtickets.local / admin)
+#    - PocketBase legacy: http://localhost:${POCKETBASE_PORT:-8090} (/admin/) con profile `legacy`
 #
 # 5. Detener servicios:
 #    docker-compose down

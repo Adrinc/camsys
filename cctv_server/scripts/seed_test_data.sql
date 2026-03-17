@@ -53,6 +53,9 @@ VALUES -- Roles del sistema
 -- ============================================
 -- 3. Crear Permisos básicos
 -- ============================================
+-- Nota: se insertan por code y luego las asignaciones a roles tambien se
+-- resuelven por code para no depender de UUIDs fijos cuando el catalogo ya
+-- fue sembrado por migraciones previas.
 INSERT INTO auth.permissions (id, code, description, module)
 VALUES (
         '650e8400-e29b-41d4-a716-446655440001',
@@ -124,65 +127,36 @@ SELECT '550e8400-e29b-41d4-a716-446655440001',
 FROM auth.permissions ON CONFLICT DO NOTHING;
 -- Operador: lectura/escritura de tickets y clientes
 INSERT INTO auth.role_permissions (role_id, permission_id)
-VALUES (
-        '550e8400-e29b-41d4-a716-446655440002',
-        '650e8400-e29b-41d4-a716-446655440004'
-    ),
-    -- tickets.read
-    (
-        '550e8400-e29b-41d4-a716-446655440002',
-        '650e8400-e29b-41d4-a716-446655440005'
-    ),
-    -- tickets.write
-    (
-        '550e8400-e29b-41d4-a716-446655440002',
-        '650e8400-e29b-41d4-a716-446655440007'
-    ),
-    -- clients.read
-    (
-        '550e8400-e29b-41d4-a716-446655440002',
-        '650e8400-e29b-41d4-a716-446655440008'
-    ) -- clients.write
-    ON CONFLICT DO NOTHING;
+SELECT '550e8400-e29b-41d4-a716-446655440002',
+    p.id
+FROM auth.permissions p
+WHERE p.code IN (
+        'tickets.read',
+        'tickets.write',
+        'clients.read',
+        'clients.write'
+    ) ON CONFLICT DO NOTHING;
 -- Técnico: lectura/escritura de tickets
 INSERT INTO auth.role_permissions (role_id, permission_id)
-VALUES (
-        '550e8400-e29b-41d4-a716-446655440003',
-        '650e8400-e29b-41d4-a716-446655440004'
-    ),
-    -- tickets.read
-    (
-        '550e8400-e29b-41d4-a716-446655440003',
-        '650e8400-e29b-41d4-a716-446655440005'
-    ),
-    -- tickets.write
-    (
-        '550e8400-e29b-41d4-a716-446655440003',
-        '650e8400-e29b-41d4-a716-446655440007'
-    ) -- clients.read
-    ON CONFLICT DO NOTHING;
+SELECT '550e8400-e29b-41d4-a716-446655440003',
+    p.id
+FROM auth.permissions p
+WHERE p.code IN (
+        'tickets.read',
+        'tickets.write',
+        'clients.read'
+    ) ON CONFLICT DO NOTHING;
 -- Visualizador: solo lectura
 INSERT INTO auth.role_permissions (role_id, permission_id)
-VALUES (
-        '550e8400-e29b-41d4-a716-446655440004',
-        '650e8400-e29b-41d4-a716-446655440001'
-    ),
-    -- users.read
-    (
-        '550e8400-e29b-41d4-a716-446655440004',
-        '650e8400-e29b-41d4-a716-446655440004'
-    ),
-    -- tickets.read
-    (
-        '550e8400-e29b-41d4-a716-446655440004',
-        '650e8400-e29b-41d4-a716-446655440007'
-    ),
-    -- clients.read
-    (
-        '550e8400-e29b-41d4-a716-446655440004',
-        '650e8400-e29b-41d4-a716-446655440009'
-    ) -- roles.read
-    ON CONFLICT DO NOTHING;
+SELECT '550e8400-e29b-41d4-a716-446655440004',
+    p.id
+FROM auth.permissions p
+WHERE p.code IN (
+        'users.read',
+        'tickets.read',
+        'clients.read',
+        'roles.read'
+    ) ON CONFLICT DO NOTHING;
 -- ============================================
 -- 5. Crear Usuarios de prueba
 -- ============================================

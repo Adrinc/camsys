@@ -389,31 +389,67 @@ type ModelConfigResponse struct {
 	Name                string                 `json:"name"`
 	Provider            string                 `json:"provider"`
 	ModelName           string                 `json:"model_name"`
+	APIEndpoint         *string                `json:"api_endpoint,omitempty"`
+	APIVersion          *string                `json:"api_version,omitempty"`
+	HasAPIKey           bool                   `json:"has_api_key"`
 	DefaultTemperature  *float64               `json:"default_temperature,omitempty"`
 	DefaultMaxTokens    *int32                 `json:"default_max_tokens,omitempty"`
+	DefaultTopP         *float64               `json:"default_top_p,omitempty"`
 	MaxTokensPerRequest *int32                 `json:"max_tokens_per_request,omitempty"`
 	MaxRequestsPerDay   *int32                 `json:"max_requests_per_day,omitempty"`
+	MaxRequestsPerHour  *int32                 `json:"max_requests_per_hour,omitempty"`
 	MonthlyBudgetUSD    *float64               `json:"monthly_budget_usd,omitempty"`
 	IsActive            bool                   `json:"is_active"`
 	IsDefault           bool                   `json:"is_default"`
 	Description         *string                `json:"description,omitempty"`
 	Capabilities        map[string]interface{} `json:"capabilities"`
+	Settings            map[string]interface{} `json:"settings,omitempty"`
 	CreatedAt           string                 `json:"created_at"`
+	UpdatedAt           string                 `json:"updated_at"`
 }
 
 // CreateModelConfigRequest para crear configuración de modelo
 type CreateModelConfigRequest struct {
-	Name               string                 `json:"name" binding:"required" example:"GPT-4 Principal"`
-	Provider           string                 `json:"provider" binding:"required" example:"openai"`
-	ModelName          string                 `json:"model_name" binding:"required" example:"gpt-4"`
-	APIKeyEncrypted    *string                `json:"api_key_encrypted,omitempty" example:"encrypted_key"`
-	APIEndpoint        *string                `json:"api_endpoint,omitempty" example:"https://api.openai.com/v1"`
-	DefaultTemperature *float64               `json:"default_temperature,omitempty" example:"0.7"`
-	DefaultMaxTokens   *int32                 `json:"default_max_tokens,omitempty" example:"1000"`
-	MaxRequestsPerDay  *int32                 `json:"max_requests_per_day,omitempty" example:"1000"`
-	MonthlyBudgetUSD   *float64               `json:"monthly_budget_usd,omitempty" example:"100.00"`
-	Description        *string                `json:"description,omitempty"`
-	Capabilities       map[string]interface{} `json:"capabilities,omitempty"`
+	Name                string                 `json:"name" binding:"required" example:"GPT-4 Principal"`
+	Provider            string                 `json:"provider" binding:"required" example:"openai"`
+	ModelName           string                 `json:"model_name" binding:"required" example:"gpt-4"`
+	APIKeyEncrypted     *string                `json:"api_key_encrypted,omitempty" example:"encrypted_key"`
+	APIEndpoint         *string                `json:"api_endpoint,omitempty" example:"https://api.openai.com/v1"`
+	APIVersion          *string                `json:"api_version,omitempty" example:"2023-06-01"`
+	DefaultTemperature  *float64               `json:"default_temperature,omitempty" example:"0.7"`
+	DefaultMaxTokens    *int32                 `json:"default_max_tokens,omitempty" example:"1000"`
+	DefaultTopP         *float64               `json:"default_top_p,omitempty" example:"0.9"`
+	MaxTokensPerRequest *int32                 `json:"max_tokens_per_request,omitempty" example:"4000"`
+	MaxRequestsPerDay   *int32                 `json:"max_requests_per_day,omitempty" example:"1000"`
+	MaxRequestsPerHour  *int32                 `json:"max_requests_per_hour,omitempty" example:"100"`
+	MonthlyBudgetUSD    *float64               `json:"monthly_budget_usd,omitempty" example:"100.00"`
+	Description         *string                `json:"description,omitempty"`
+	Capabilities        map[string]interface{} `json:"capabilities,omitempty"`
+	Settings            map[string]interface{} `json:"settings,omitempty"`
+	IsActive            *bool                  `json:"is_active,omitempty"`
+	IsDefault           *bool                  `json:"is_default,omitempty"`
+}
+
+// UpdateModelConfigRequest para actualizar configuración de modelo
+type UpdateModelConfigRequest struct {
+	Name                string                 `json:"name" binding:"required" example:"Claude Principal"`
+	Provider            string                 `json:"provider" binding:"required" example:"anthropic"`
+	ModelName           string                 `json:"model_name" binding:"required" example:"claude-sonnet-4-20250514"`
+	APIKeyEncrypted     *string                `json:"api_key_encrypted,omitempty" example:"new_key"`
+	APIEndpoint         *string                `json:"api_endpoint,omitempty" example:"https://api.anthropic.com/v1"`
+	APIVersion          *string                `json:"api_version,omitempty" example:"2023-06-01"`
+	DefaultTemperature  *float64               `json:"default_temperature,omitempty" example:"0.2"`
+	DefaultMaxTokens    *int32                 `json:"default_max_tokens,omitempty" example:"1200"`
+	DefaultTopP         *float64               `json:"default_top_p,omitempty" example:"0.9"`
+	MaxTokensPerRequest *int32                 `json:"max_tokens_per_request,omitempty" example:"4000"`
+	MaxRequestsPerDay   *int32                 `json:"max_requests_per_day,omitempty" example:"1000"`
+	MaxRequestsPerHour  *int32                 `json:"max_requests_per_hour,omitempty" example:"100"`
+	MonthlyBudgetUSD    *float64               `json:"monthly_budget_usd,omitempty" example:"100.00"`
+	Description         *string                `json:"description,omitempty"`
+	Capabilities        map[string]interface{} `json:"capabilities,omitempty"`
+	Settings            map[string]interface{} `json:"settings,omitempty"`
+	IsActive            *bool                  `json:"is_active,omitempty"`
+	IsDefault           *bool                  `json:"is_default,omitempty"`
 }
 
 // PromptTemplateResponse respuesta de template de prompt
@@ -454,6 +490,30 @@ type UsageStatsResponse struct {
 	TotalTokens     int64                  `json:"total_tokens"`
 	TotalCostUSD    float64                `json:"total_cost_usd"`
 	UsageByProvider map[string]interface{} `json:"usage_by_provider"`
+}
+
+// EmbeddingReindexResponse resultado de reindexación semántica
+type EmbeddingReindexResponse struct {
+	ModelConfigID string   `json:"model_config_id"`
+	Provider      string   `json:"provider"`
+	ModelName     string   `json:"model_name"`
+	Processed     int      `json:"processed"`
+	Indexed       int      `json:"indexed"`
+	Failed        int      `json:"failed"`
+	Errors        []string `json:"errors,omitempty"`
+}
+
+// SemanticModelSearchResponse resultado de búsqueda semántica de modelos
+type SemanticModelSearchResponse struct {
+	ModelID         string  `json:"model_id"`
+	BrandName       string  `json:"brand_name"`
+	ModelName       string  `json:"model_name"`
+	PartNumber      *string `json:"part_number,omitempty"`
+	DatasheetURL    *string `json:"datasheet_url,omitempty"`
+	ImageURL        *string `json:"image_url,omitempty"`
+	ContentSummary  *string `json:"content_summary,omitempty"`
+	Distance        float64 `json:"distance"`
+	SimilarityScore float64 `json:"similarity_score"`
 }
 
 // ==================== Menu DTOs ====================
@@ -608,43 +668,43 @@ type TicketPolicyResponse struct {
 
 // TicketDetailResponse representa un ticket con información detallada
 type TicketDetailResponse struct {
-	ID              string  `json:"id"`
-	TenantID        string  `json:"tenant_id"`
-	TicketNumber    string  `json:"ticket_number"`
-	ClientID        *string `json:"client_id,omitempty"`
-	SiteID          *string `json:"site_id,omitempty"`
-	Type            string  `json:"type"`
-	Priority        string  `json:"priority"`
-	Status          string  `json:"status"`
-	Title           string  `json:"title"`
-	Description     *string `json:"description,omitempty"`
-	AssignedTo      *string `json:"assigned_to,omitempty"`
-	ReportedBy      *string `json:"reported_by,omitempty"`
-	ClientName      *string `json:"client_name,omitempty"`
-	ClientEmail     *string `json:"client_email,omitempty"`
-	ClientPhone     *string `json:"client_phone,omitempty"`
-	SiteName        *string `json:"site_name,omitempty"`
-	SiteAddress     *string `json:"site_address,omitempty"`
-	SiteCity        *string `json:"site_city,omitempty"`
-	EquipmentSerial *string `json:"equipment_serial,omitempty"`
-	ReportedByName  *string `json:"reported_by_name,omitempty"`
-	ReportedByEmail *string `json:"reported_by_email,omitempty"`
-	AssignedToName  *string `json:"assigned_to_name,omitempty"`
-	AssignedToEmail *string `json:"assigned_to_email,omitempty"`
-	AssignedToPhone *string `json:"assigned_to_phone,omitempty"`
+	ID              string                `json:"id"`
+	TenantID        string                `json:"tenant_id"`
+	TicketNumber    string                `json:"ticket_number"`
+	ClientID        *string               `json:"client_id,omitempty"`
+	SiteID          *string               `json:"site_id,omitempty"`
+	Type            string                `json:"type"`
+	Priority        string                `json:"priority"`
+	Status          string                `json:"status"`
+	Title           string                `json:"title"`
+	Description     *string               `json:"description,omitempty"`
+	AssignedTo      *string               `json:"assigned_to,omitempty"`
+	ReportedBy      *string               `json:"reported_by,omitempty"`
+	ClientName      *string               `json:"client_name,omitempty"`
+	ClientEmail     *string               `json:"client_email,omitempty"`
+	ClientPhone     *string               `json:"client_phone,omitempty"`
+	SiteName        *string               `json:"site_name,omitempty"`
+	SiteAddress     *string               `json:"site_address,omitempty"`
+	SiteCity        *string               `json:"site_city,omitempty"`
+	EquipmentSerial *string               `json:"equipment_serial,omitempty"`
+	ReportedByName  *string               `json:"reported_by_name,omitempty"`
+	ReportedByEmail *string               `json:"reported_by_email,omitempty"`
+	AssignedToName  *string               `json:"assigned_to_name,omitempty"`
+	AssignedToEmail *string               `json:"assigned_to_email,omitempty"`
+	AssignedToPhone *string               `json:"assigned_to_phone,omitempty"`
 	Policy          *TicketPolicyResponse `json:"policy,omitempty"`
 	SLA             *TicketSLAResponse    `json:"sla,omitempty"`
-	ScheduledDate   *string `json:"scheduled_date,omitempty"`
-	StartedAt       *string `json:"started_at,omitempty"`
-	CompletedAt     *string `json:"completed_at,omitempty"`
-	SlaHours        *int32  `json:"sla_hours,omitempty"`
-	SlaDeadline     *string `json:"sla_deadline,omitempty"`
-	SlaMet          *bool   `json:"sla_met,omitempty"`
-	Resolution      *string `json:"resolution,omitempty"`
-	Rating          *int32  `json:"rating,omitempty"`
-	RatingComment   *string `json:"rating_comment,omitempty"`
-	CreatedAt       string  `json:"created_at"`
-	UpdatedAt       string  `json:"updated_at"`
+	ScheduledDate   *string               `json:"scheduled_date,omitempty"`
+	StartedAt       *string               `json:"started_at,omitempty"`
+	CompletedAt     *string               `json:"completed_at,omitempty"`
+	SlaHours        *int32                `json:"sla_hours,omitempty"`
+	SlaDeadline     *string               `json:"sla_deadline,omitempty"`
+	SlaMet          *bool                 `json:"sla_met,omitempty"`
+	Resolution      *string               `json:"resolution,omitempty"`
+	Rating          *int32                `json:"rating,omitempty"`
+	RatingComment   *string               `json:"rating_comment,omitempty"`
+	CreatedAt       string                `json:"created_at"`
+	UpdatedAt       string                `json:"updated_at"`
 }
 
 // CreateTicketRequest para crear un nuevo ticket
@@ -709,19 +769,19 @@ type AddCommentRequest struct {
 
 // TicketStatsResponse estadísticas de tickets
 type TicketStatsResponse struct {
-	Total                 int64 `json:"total" example:"150"`
-	OpenCount             int64 `json:"open_count" example:"25"`
-	AssignedCount         int64 `json:"assigned_count" example:"15"`
-	InProgressCount       int64 `json:"in_progress_count" example:"20"`
-	PendingPartsCount     int64 `json:"pending_parts_count" example:"5"`
-	PendingApprovalCount  int64 `json:"pending_approval_count" example:"3"`
-	OnHoldCount           int64 `json:"on_hold_count" example:"2"`
-	CompletedCount        int64 `json:"completed_count" example:"50"`
-	CancelledCount        int64 `json:"cancelled_count" example:"2"`
-	CriticalCount         int64 `json:"critical_count" example:"8"`
-	HighCount             int64 `json:"high_count" example:"20"`
-	PreventiveCount       int64 `json:"preventive_count" example:"40"`
-	CorrectiveCount       int64 `json:"corrective_count" example:"110"`
+	Total                int64 `json:"total" example:"150"`
+	OpenCount            int64 `json:"open_count" example:"25"`
+	AssignedCount        int64 `json:"assigned_count" example:"15"`
+	InProgressCount      int64 `json:"in_progress_count" example:"20"`
+	PendingPartsCount    int64 `json:"pending_parts_count" example:"5"`
+	PendingApprovalCount int64 `json:"pending_approval_count" example:"3"`
+	OnHoldCount          int64 `json:"on_hold_count" example:"2"`
+	CompletedCount       int64 `json:"completed_count" example:"50"`
+	CancelledCount       int64 `json:"cancelled_count" example:"2"`
+	CriticalCount        int64 `json:"critical_count" example:"8"`
+	HighCount            int64 `json:"high_count" example:"20"`
+	PreventiveCount      int64 `json:"preventive_count" example:"40"`
+	CorrectiveCount      int64 `json:"corrective_count" example:"110"`
 }
 
 // TechnicianWorkloadResponse carga de trabajo de un técnico

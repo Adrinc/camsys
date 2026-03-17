@@ -51,29 +51,6 @@ class AIModelRemoteDataSource {
     throw Exception('Error al obtener modelo de IA: ${response.statusCode}');
   }
 
-  /// Obtiene el modelo activo por tipo
-  Future<AIModelModel?> getActiveAIModelByType(String modelType) async {
-    final token = await TokenManager.getToken();
-    final response = await _dio.get(
-      '${AppConfig.baseUrl}${AppConfig.aiModelsEndpoint}/active/$modelType',
-      options: Options(
-        headers: {
-          if (token != null) 'Authorization': 'Bearer $token',
-        },
-      ),
-    );
-
-    if (response.statusCode == 200) {
-      final data = response.data is Map && response.data['data'] != null
-          ? response.data['data']
-          : response.data;
-      if (data == null) return null;
-      return AIModelModel.fromJson(data);
-    }
-    if (response.statusCode == 404) return null;
-    throw Exception('Error al obtener modelo activo: ${response.statusCode}');
-  }
-
   /// Crea un nuevo modelo de IA
   Future<AIModelModel> createAIModel(CreateAIModelRequest request) async {
     final token = await TokenManager.getToken();
@@ -136,5 +113,43 @@ class AIModelRemoteDataSource {
     if (response.statusCode != 200 && response.statusCode != 204) {
       throw Exception('Error al eliminar modelo de IA: ${response.statusCode}');
     }
+  }
+
+  Future<AIModelModel> setDefaultAIModel(String modelId) async {
+    final token = await TokenManager.getToken();
+    final response = await _dio.patch(
+      '${AppConfig.baseUrl}${AppConfig.aiModelsEndpoint}/$modelId/set-default',
+      options: Options(
+        headers: {
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+      ),
+    );
+
+    if (response.statusCode == 200) {
+      return AIModelModel.fromJson(response.data as Map<String, dynamic>);
+    }
+    throw Exception(
+        'Error al marcar modelo por defecto: ${response.statusCode}');
+  }
+
+  Future<AIModelModel> toggleAIModelActive(
+      String modelId, bool isActive) async {
+    final token = await TokenManager.getToken();
+    final response = await _dio.patch(
+      '${AppConfig.baseUrl}${AppConfig.aiModelsEndpoint}/$modelId/active',
+      data: {'is_active': isActive},
+      options: Options(
+        headers: {
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+      ),
+    );
+
+    if (response.statusCode == 200) {
+      return AIModelModel.fromJson(response.data as Map<String, dynamic>);
+    }
+    throw Exception(
+        'Error al actualizar estado del modelo: ${response.statusCode}');
   }
 }

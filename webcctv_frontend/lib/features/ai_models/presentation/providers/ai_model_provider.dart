@@ -5,7 +5,7 @@ import '../../data/models/ai_model_model.dart';
 /// Provider para gestionar modelos de IA
 class AIModelManagementProvider extends ChangeNotifier {
   final AIModelRemoteDataSource _dataSource;
-  
+
   List<AIModelModel> _models = [];
   bool _isLoading = false;
   String? _error;
@@ -21,9 +21,9 @@ class AIModelManagementProvider extends ChangeNotifier {
     return _models.where((m) => m.isActive).toList();
   }
 
-  /// Obtiene modelos por tipo
-  List<AIModelModel> getModelsByType(String modelType) {
-    return _models.where((m) => m.modelType == modelType).toList();
+  /// Obtiene modelos por provider
+  List<AIModelModel> getModelsByProvider(String providerName) {
+    return _models.where((m) => m.provider == providerName).toList();
   }
 
   /// Carga todos los modelos de IA
@@ -54,20 +54,6 @@ class AIModelManagementProvider extends ChangeNotifier {
       _error = 'Error al obtener modelo: $e';
       if (kDebugMode) {
         debugPrint('Error en getModel: $e');
-      }
-      notifyListeners();
-      return null;
-    }
-  }
-
-  /// Obtiene el modelo activo por tipo
-  Future<AIModelModel?> getActiveModelByType(String modelType) async {
-    try {
-      return await _dataSource.getActiveAIModelByType(modelType);
-    } catch (e) {
-      _error = 'Error al obtener modelo activo: $e';
-      if (kDebugMode) {
-        debugPrint('Error en getActiveModelByType: $e');
       }
       notifyListeners();
       return null;
@@ -132,6 +118,48 @@ class AIModelManagementProvider extends ChangeNotifier {
       _error = 'Error al eliminar modelo: $e';
       if (kDebugMode) {
         debugPrint('Error en deleteModel: $e');
+      }
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> setDefaultModel(String modelId) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      await _dataSource.setDefaultAIModel(modelId);
+      await loadModels();
+      return true;
+    } catch (e) {
+      _error = 'Error al marcar modelo por defecto: $e';
+      if (kDebugMode) {
+        debugPrint('Error en setDefaultModel: $e');
+      }
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> toggleActive(String modelId, bool isActive) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      await _dataSource.toggleAIModelActive(modelId, isActive);
+      await loadModels();
+      return true;
+    } catch (e) {
+      _error = 'Error al cambiar estado del modelo: $e';
+      if (kDebugMode) {
+        debugPrint('Error en toggleActive: $e');
       }
       return false;
     } finally {

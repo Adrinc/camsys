@@ -43,6 +43,12 @@ FROM storage.files
 WHERE id = $1
     AND tenant_id = $2
 LIMIT 1;
+
+-- name: GetFileByIDGlobal :one
+SELECT *
+FROM storage.files
+WHERE id = $1
+LIMIT 1;
 -- name: ListFilesByTenant :many
 SELECT *
 FROM storage.files

@@ -11,6 +11,12 @@ type Config struct {
 	JWTSecret               string
 	JWTExpiresIn            string
 	Environment             string
+	MinIOBaseURL            string
+	MinIOAccessKey          string
+	MinIOSecretKey          string
+	MinIOBucket             string
+	MinIORegion             string
+	MinIOUseSSL             string
 	PocketBaseURL           string
 	PocketBaseToken         string
 	PocketBaseCollection    string
@@ -26,6 +32,12 @@ func Load() (*Config, error) {
 		JWTSecret:               getEnv("JWT_SECRET", ""),
 		JWTExpiresIn:            getEnv("JWT_EXPIRES_IN", "15m"),
 		Environment:             getEnv("SERVER_ENV", "development"),
+		MinIOBaseURL:            getEnv("MINIO_BASE_URL", getEnv("MINIO_ENDPOINT", "")),
+		MinIOAccessKey:          getEnv("MINIO_ACCESS_KEY", ""),
+		MinIOSecretKey:          getEnv("MINIO_SECRET_KEY", ""),
+		MinIOBucket:             getEnv("MINIO_BUCKET", ""),
+		MinIORegion:             getEnv("MINIO_REGION", "us-east-1"),
+		MinIOUseSSL:             getEnv("MINIO_USE_SSL", ""),
 		PocketBaseURL:           getEnv("POCKETBASE_URL", "http://127.0.0.1:8090"),
 		PocketBaseToken:         getEnv("POCKETBASE_TOKEN", ""),
 		PocketBaseCollection:    getEnv("POCKETBASE_COLLECTION", "users_avatars"),

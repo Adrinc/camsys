@@ -97,7 +97,8 @@ class InventoryRemoteDataSource {
   }
 
   /// Actualiza un servidor NVR
-  Future<NvrServerModel> updateNvrServer(String id, Map<String, dynamic> data) async {
+  Future<NvrServerModel> updateNvrServer(
+      String id, Map<String, dynamic> data) async {
     final token = await TokenManager.getToken();
     final response = await _dio.put(
       '${AppConfig.baseUrl}/inventory/nvrs/$id',
@@ -198,7 +199,8 @@ class InventoryRemoteDataSource {
   // ========== CAMERAS ==========
 
   /// Obtiene la lista de cámaras
-  Future<List<CameraModel>> getCameras({int limit = 50, int offset = 0, String? tenantId}) async {
+  Future<List<CameraModel>> getCameras(
+      {int limit = 50, int offset = 0, String? tenantId}) async {
     final token = await TokenManager.getToken();
     final response = await _dio.get(
       '${AppConfig.baseUrl}/inventory/cameras',
@@ -299,7 +301,8 @@ class InventoryRemoteDataSource {
   }
 
   /// Busca cámaras
-  Future<List<CameraModel>> searchCameras(String query, {int limit = 50, int offset = 0}) async {
+  Future<List<CameraModel>> searchCameras(String query,
+      {int limit = 50, int offset = 0}) async {
     final token = await TokenManager.getToken();
     final response = await _dio.get(
       '${AppConfig.baseUrl}/inventory/cameras/search',
@@ -350,7 +353,8 @@ class InventoryRemoteDataSource {
   // ========== IMPORT ==========
 
   /// Obtiene la lista de lotes de importación
-  Future<List<ImportBatchModel>> getImportBatches({int limit = 20, int offset = 0}) async {
+  Future<List<ImportBatchModel>> getImportBatches(
+      {int limit = 20, int offset = 0}) async {
     final token = await TokenManager.getToken();
     final response = await _dio.get(
       '${AppConfig.baseUrl}/inventory/import/batches',
@@ -503,6 +507,37 @@ class InventoryRemoteDataSource {
     throw Exception('Error al validar datos: ${response.statusCode}');
   }
 
+  /// Analiza una fuente de importación con asistente heurístico
+  Future<Map<String, dynamic>> analyzeImportAssistant({
+    String? sourceFilename,
+    String? sourceType,
+    List<String>? sheetNames,
+    List<String>? headers,
+    List<Map<String, dynamic>>? sampleData,
+  }) async {
+    final token = await TokenManager.getToken();
+    final response = await _dio.post(
+      '${AppConfig.baseUrl}/inventory/import/assistant/analyze',
+      data: {
+        'source_filename': sourceFilename,
+        'source_type': sourceType,
+        'sheet_names': sheetNames ?? [],
+        'headers': headers ?? [],
+        'sample_data': sampleData ?? [],
+      },
+      options: Options(
+        headers: {
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+      ),
+    );
+
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(response.data as Map);
+    }
+    throw Exception('Error al analizar importacion: ${response.statusCode}');
+  }
+
   /// Obtiene estadísticas de importación
   Future<ImportStatsModel> getImportStats() async {
     final token = await TokenManager.getToken();
@@ -553,7 +588,8 @@ class InventoryRemoteDataSource {
   }
 
   /// Obtiene los errores de un lote de importación
-  Future<List<ImportBatchItemModel>> getImportBatchErrors(String batchId) async {
+  Future<List<ImportBatchItemModel>> getImportBatchErrors(
+      String batchId) async {
     final token = await TokenManager.getToken();
     final response = await _dio.get(
       '${AppConfig.baseUrl}/inventory/import/batches/$batchId/errors',

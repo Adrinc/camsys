@@ -1,4 +1,5 @@
 import '../../domain/entities/user_entity.dart';
+import '../../../../core/utils/media_url_helper.dart';
 
 class UserModel extends UserEntity {
   const UserModel({
@@ -23,7 +24,7 @@ class UserModel extends UserEntity {
       firstName: json['first_name'] as String,
       lastName: json['last_name'] as String,
       phone: json['phone'] as String?,
-      avatarUrl: json['avatar_url'] as String?,
+      avatarUrl: MediaUrlHelper.normalize(json['avatar_url'] as String?),
       isActive: json['is_active'] as bool? ?? true,
       emailVerified: json['email_verified'] as bool? ?? false,
       lastLoginAt: json['last_login_at'] as String?,

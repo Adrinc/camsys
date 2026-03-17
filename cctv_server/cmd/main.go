@@ -14,7 +14,9 @@ import (
 	"github.com/symtickets/cctv_server/internal/config"
 	"github.com/symtickets/cctv_server/internal/database"
 	"github.com/symtickets/cctv_server/internal/handlers"
+	catalogintelligence "github.com/symtickets/cctv_server/internal/intelligence"
 	"github.com/symtickets/cctv_server/internal/middleware"
+	objectstorage "github.com/symtickets/cctv_server/internal/storage"
 
 	_ "github.com/symtickets/cctv_server/docs" // Swagger docs
 )
@@ -66,6 +68,8 @@ func main() {
 
 	// Inicializar queries de sqlc
 	queries := database.New(dbPool)
+	minioService := objectstorage.NewMinIOService(queries, cfg)
+	catalogEmbeddingService := catalogintelligence.NewCatalogEmbeddingService(dbPool, queries)
 
 	// Configurar Gin
 	if cfg.Environment == "production" {
@@ -110,10 +114,10 @@ func main() {
 		public.POST("/auth/register", authHandler.Register)
 		public.POST("/auth/login", authHandler.Login)
 
-		// Storage proxy (público) - necesario porque las imágenes se cargan vía <img> tags
-		// que no incluyen headers de autorización. El proxy valida que las URLs sean de PocketBase.
-		storageHandlerPublic := handlers.NewStorageHandler(dbPool, queries)
+		// Storage público para avatars/logos y proxy legacy de PocketBase.
+		storageHandlerPublic := handlers.NewStorageHandler(dbPool, queries, minioService)
 		public.GET("/storage/proxy", storageHandlerPublic.ProxyImage)
+		public.GET("/storage/public/:id", storageHandlerPublic.ServePublicFile)
 	}
 
 	// API v1 routes (con autenticación)
@@ -141,7 +145,7 @@ func main() {
 		}
 
 		// User endpoints
-		userHandler := handlers.NewUserHandler(dbPool, queries, pbClient)
+		userHandler := handlers.NewUserHandler(dbPool, queries, pbClient, minioService)
 		users := v1.Group("/users")
 		{
 			users.GET("", userHandler.ListUsers)
@@ -216,7 +220,7 @@ func main() {
 		}
 
 		// Tenant endpoints
-		tenantHandler := handlers.NewTenantHandler(dbPool, queries, pbClient)
+		tenantHandler := handlers.NewTenantHandler(dbPool, queries, pbClient, minioService)
 		tenants := v1.Group("/tenants")
 		{
 			tenants.GET("/stats", tenantHandler.GetTenantStats)
@@ -230,12 +234,13 @@ func main() {
 		}
 
 		// Storage endpoints
-		storageHandler := handlers.NewStorageHandler(dbPool, queries)
+		storageHandler := handlers.NewStorageHandler(dbPool, queries, minioService)
 		storageConfigHandler := handlers.NewStorageConfigHandler(dbPool, queries)
 		storage := v1.Group("/storage")
 		{
 			storage.POST("/upload", storageHandler.UploadFile)
 			storage.GET("/files", storageHandler.ListFiles)
+			storage.GET("/files/:id/content", storageHandler.GetFileContent)
 			storage.GET("/stats", storageHandler.GetFileStats)
 			// Nota: /proxy está registrado en las rutas públicas para evitar problemas con <img> tags
 
@@ -248,13 +253,21 @@ func main() {
 		}
 
 		// Intelligence endpoints
-		intelligenceHandler := handlers.NewIntelligenceHandler(dbPool, queries)
+		intelligenceHandler := handlers.NewIntelligenceHandler(dbPool, queries, catalogEmbeddingService)
 		intelligence := v1.Group("/intelligence")
 		{
 			intelligence.GET("/models", intelligenceHandler.ListModelConfigs)
+			intelligence.POST("/models", intelligenceHandler.CreateModelConfig)
+			intelligence.GET("/models/:id", intelligenceHandler.GetModelConfig)
+			intelligence.PUT("/models/:id", intelligenceHandler.UpdateModelConfig)
+			intelligence.DELETE("/models/:id", intelligenceHandler.DeleteModelConfig)
+			intelligence.PATCH("/models/:id/set-default", intelligenceHandler.SetDefaultModelConfig)
+			intelligence.PATCH("/models/:id/active", intelligenceHandler.ToggleModelConfigActive)
 			intelligence.GET("/templates", intelligenceHandler.ListPromptTemplates)
 			intelligence.GET("/analyses", intelligenceHandler.ListAnalyses)
 			intelligence.GET("/usage", intelligenceHandler.GetUsageStats)
+			intelligence.POST("/embeddings/reindex/models", intelligenceHandler.ReindexCatalogModelEmbeddings)
+			intelligence.POST("/embeddings/reindex/model/:id", intelligenceHandler.ReindexSingleCatalogModelEmbedding)
 		}
 
 		// Client endpoints
@@ -290,7 +303,7 @@ func main() {
 		}
 
 		// Inventory endpoints
-		inventoryHandler := handlers.NewInventoryHandler(dbPool, queries)
+		inventoryHandler := handlers.NewInventoryHandler(dbPool, queries, catalogEmbeddingService)
 		inventory := v1.Group("/inventory")
 		{
 			// NVR Servers
@@ -311,6 +324,9 @@ func main() {
 			inventory.POST("/cameras", inventoryHandler.CreateCamera)
 			inventory.DELETE("/cameras/:id", inventoryHandler.DeleteCamera)
 
+			// Semantic search for camera models
+			inventory.GET("/models/search/semantic", inventoryHandler.SearchSemanticModels)
+
 			// Executive Summary
 			inventory.GET("/summary", inventoryHandler.GetExecutiveSummary)
 		}
@@ -329,6 +345,7 @@ func main() {
 			inventoryImport.DELETE("/batches/:id", inventoryImportHandler.DeleteImportBatch)
 			inventoryImport.GET("/stats", inventoryImportHandler.GetImportStats)
 			inventoryImport.POST("/validate", inventoryImportHandler.ValidateImportData)
+			inventoryImport.POST("/assistant/analyze", inventoryImportHandler.AnalyzeImportAssistant)
 		}
 
 		// Ticket endpoints

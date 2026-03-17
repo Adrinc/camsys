@@ -1,30 +1,39 @@
 package handlers
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"log"
+	"io"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/symtickets/cctv_server/internal/clients"
 	"github.com/symtickets/cctv_server/internal/database"
+	"github.com/symtickets/cctv_server/internal/middleware"
+	objectstorage "github.com/symtickets/cctv_server/internal/storage"
 )
 
 type TenantHandler struct {
 	db       *pgxpool.Pool
 	queries  *database.Queries
 	pbClient *clients.PocketbaseClient
+	storage  *objectstorage.MinIOService
 }
 
-func NewTenantHandler(db *pgxpool.Pool, queries *database.Queries, pbClient *clients.PocketbaseClient) *TenantHandler {
+func NewTenantHandler(db *pgxpool.Pool, queries *database.Queries, pbClient *clients.PocketbaseClient, storage *objectstorage.MinIOService) *TenantHandler {
 	return &TenantHandler{
 		db:       db,
 		queries:  queries,
 		pbClient: pbClient,
+		storage:  storage,
 	}
 }
 
@@ -487,6 +496,7 @@ func (h *TenantHandler) GetTenantStats(c *gin.Context) {
 // @Security BearerAuth
 func (h *TenantHandler) UploadTenantLogo(c *gin.Context) {
 	tenantID := c.Param("id")
+	currentUserID := middleware.GetUserID(c)
 
 	// Parse file
 	file, header, err := c.Request.FormFile("logo")
@@ -537,35 +547,67 @@ func (h *TenantHandler) UploadTenantLogo(c *gin.Context) {
 		description = fmt.Sprintf("Logo for %s", tenant.Name)
 	}
 
-	// Set collection to tenants_logos
-	h.pbClient.SetCollectionName("tenant_logos")
+	pgUserID, _ := toPgUUID(currentUserID)
 
-	// Metadata for PocketBase
-	metadata := map[string]string{
-		"tenant_id":   tenantID,
-		"description": description,
-	}
-
-	var pbResp *clients.PocketbaseFileResponse
-
-	// Check if logo already exists for this tenant
-	existingLogo, _ := h.pbClient.FindLogoByTenantID(tenantID)
-
-	if existingLogo != nil {
-		// Update existing record
-		pbResp, err = h.pbClient.UpdateFile(existingLogo.ID, file, header, metadata)
-	} else {
-		// Create new record
-		pbResp, err = h.pbClient.UploadFile(file, header, metadata)
-	}
-
+	fileBytes, err := io.ReadAll(file)
 	if err != nil {
-		log.Printf("[TENANT LOGO] Error uploading to PocketBase collection '%s': %v", h.pbClient.GetCollectionName(), err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to store logo: %v", err)})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read logo file"})
 		return
 	}
 
-	logoURL := pbResp.URL
+	fileHash := sha256.Sum256(fileBytes)
+	fileHashHex := hex.EncodeToString(fileHash[:])
+	extension := filepath.Ext(header.Filename)
+	objectFileName := fmt.Sprintf("%s%s", uuid.New().String(), extension)
+	objectPath := fmt.Sprintf("tenants/%s/logos/%s", tenantID, objectFileName)
+
+	metadata := map[string]interface{}{
+		"tenant_id":     tenantID,
+		"description":   description,
+		"tenant_name":   tenant.Name,
+		"original_name": header.Filename,
+	}
+	metadataJSON, _ := json.Marshal(metadata)
+
+	storedObject, err := h.storage.UploadObject(
+		c.Request.Context(),
+		pgTenantID,
+		"tenant_logo",
+		objectPath,
+		contentType,
+		fileBytes,
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to store logo in minio: %v", err)})
+		return
+	}
+
+	category := "tenant_logo"
+	entityType := "tenants"
+	dbFile, err := h.queries.CreateFile(c.Request.Context(), database.CreateFileParams{
+		TenantID:          pgTenantID,
+		Filename:          objectFileName,
+		OriginalFilename:  header.Filename,
+		MimeType:          contentType,
+		FileSize:          int64(len(fileBytes)),
+		FileHash:          &fileHashHex,
+		StorageProvider:   &storedObject.Provider,
+		StorageBucket:     &storedObject.Bucket,
+		StoragePath:       objectPath,
+		StorageUrl:        nil,
+		Category:          &category,
+		RelatedEntityType: &entityType,
+		RelatedEntityID:   pgTenantID,
+		Metadata:          metadataJSON,
+		UploadedBy:        pgUserID,
+	})
+	if err != nil {
+		_ = h.storage.DeleteObject(c.Request.Context(), pgTenantID, "tenant_logo", storedObject.Bucket, objectPath)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to save logo metadata: %v", err)})
+		return
+	}
+
+	logoURL := buildAbsoluteURL(c, fmt.Sprintf("/api/v1/storage/public/%s", pgUUIDToString(dbFile.ID)))
 
 	// Update tenant logo_url in database
 	updatedTenant, err := h.queries.UpdateTenantTheme(
@@ -578,9 +620,13 @@ func (h *TenantHandler) UploadTenantLogo(c *gin.Context) {
 	)
 
 	if err != nil {
+		_ = h.storage.DeleteObject(c.Request.Context(), pgTenantID, "tenant_logo", storedObject.Bucket, objectPath)
+		_ = h.queries.DeleteFile(c.Request.Context(), dbFile.ID, pgTenantID)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update tenant logo"})
 		return
 	}
+
+	h.deleteTenantFilesByCategory(c, pgTenantID, category, dbFile.ID)
 
 	var settings map[string]interface{}
 	if len(updatedTenant.Settings) > 0 {
@@ -606,4 +652,29 @@ func (h *TenantHandler) UploadTenantLogo(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, response)
+}
+
+func (h *TenantHandler) deleteTenantFilesByCategory(
+	c *gin.Context,
+	tenantID pgtype.UUID,
+	category string,
+	keepFileID pgtype.UUID,
+) {
+	entityType := "tenants"
+	files, err := h.queries.ListFilesByEntity(c.Request.Context(), tenantID, &entityType, tenantID)
+	if err != nil {
+		return
+	}
+
+	for _, file := range files {
+		if file.Category == nil || *file.Category != category {
+			continue
+		}
+		if keepFileID.Valid && file.ID == keepFileID {
+			continue
+		}
+
+		_ = h.storage.DeleteObject(c.Request.Context(), tenantID, "tenant_logo", stringPtrValueOrEmpty(file.StorageBucket), file.StoragePath)
+		_ = h.queries.DeleteFile(c.Request.Context(), file.ID, tenantID)
+	}
 }

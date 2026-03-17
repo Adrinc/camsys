@@ -1,215 +1,212 @@
-/// Modelo de datos para un Modelo de IA
+/// Modelo de datos para una configuración de modelo de IA
 class AIModelModel {
   final String id;
+  final String tenantId;
   final String name;
-  final String version;
-  final String modelType; // weight_estimation, image_classification, etc.
-  final String? description;
-  final double? accuracyScore;
-  final String? trainingDate;
+  final String provider;
+  final String modelName;
+  final String? apiEndpoint;
+  final String? apiVersion;
+  final bool hasApiKey;
+  final double? defaultTemperature;
+  final int? defaultMaxTokens;
+  final double? defaultTopP;
+  final int? maxTokensPerRequest;
+  final int? maxRequestsPerDay;
+  final int? maxRequestsPerHour;
+  final double? monthlyBudgetUsd;
   final bool isActive;
-  final String? modelPath;
-  final Map<String, dynamic>? parameters; // Parámetros del modelo
-  final double? weightRangeMin;
-  final double? weightRangeMax;
-  final Map<String, dynamic>? breedCompatibility;
-  final String? webhookUrl; // URL del webhook para llamar al modelo
-  final String? promptTemplate; // Template del prompt
-  final Map<String, dynamic>? requestParameters; // Parámetros adicionales de request
+  final bool isDefault;
+  final String? description;
+  final Map<String, dynamic> capabilities;
+  final Map<String, dynamic> settings;
   final String createdAt;
-  final String? updatedAt;
+  final String updatedAt;
 
-  AIModelModel({
+  const AIModelModel({
     required this.id,
+    required this.tenantId,
     required this.name,
-    required this.version,
-    required this.modelType,
-    this.description,
-    this.accuracyScore,
-    this.trainingDate,
+    required this.provider,
+    required this.modelName,
+    this.apiEndpoint,
+    this.apiVersion,
+    required this.hasApiKey,
+    this.defaultTemperature,
+    this.defaultMaxTokens,
+    this.defaultTopP,
+    this.maxTokensPerRequest,
+    this.maxRequestsPerDay,
+    this.maxRequestsPerHour,
+    this.monthlyBudgetUsd,
     required this.isActive,
-    this.modelPath,
-    this.parameters,
-    this.weightRangeMin,
-    this.weightRangeMax,
-    this.breedCompatibility,
-    this.webhookUrl,
-    this.promptTemplate,
-    this.requestParameters,
+    required this.isDefault,
+    this.description,
+    required this.capabilities,
+    required this.settings,
     required this.createdAt,
-    this.updatedAt,
+    required this.updatedAt,
   });
 
   factory AIModelModel.fromJson(Map<String, dynamic> json) {
     return AIModelModel(
       id: json['id'] as String,
-      name: json['name'] as String,
-      version: json['version'] as String,
-      modelType: json['model_type'] as String,
-      description: json['description'] as String?,
-      accuracyScore: json['accuracy_score'] != null
-          ? (json['accuracy_score'] as num).toDouble()
-          : null,
-      trainingDate: json['training_date'] as String?,
+      tenantId: json['tenant_id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      provider: json['provider'] as String? ?? '',
+      modelName: json['model_name'] as String? ?? '',
+      apiEndpoint: json['api_endpoint'] as String?,
+      apiVersion: json['api_version'] as String?,
+      hasApiKey: json['has_api_key'] as bool? ?? false,
+      defaultTemperature: _toDouble(json['default_temperature']),
+      defaultMaxTokens: _toInt(json['default_max_tokens']),
+      defaultTopP: _toDouble(json['default_top_p']),
+      maxTokensPerRequest: _toInt(json['max_tokens_per_request']),
+      maxRequestsPerDay: _toInt(json['max_requests_per_day']),
+      maxRequestsPerHour: _toInt(json['max_requests_per_hour']),
+      monthlyBudgetUsd: _toDouble(json['monthly_budget_usd']),
       isActive: json['is_active'] as bool? ?? true,
-      modelPath: json['model_path'] as String?,
-      parameters: json['parameters'] != null
-          ? Map<String, dynamic>.from(json['parameters'] as Map)
-          : null,
-      weightRangeMin: json['weight_range_min'] != null
-          ? (json['weight_range_min'] as num).toDouble()
-          : null,
-      weightRangeMax: json['weight_range_max'] != null
-          ? (json['weight_range_max'] as num).toDouble()
-          : null,
-      breedCompatibility: json['breed_compatibility'] != null
-          ? Map<String, dynamic>.from(json['breed_compatibility'] as Map)
-          : null,
-      webhookUrl: json['webhook_url'] as String?,
-      promptTemplate: json['prompt_template'] as String?,
-      requestParameters: json['request_parameters'] != null
-          ? Map<String, dynamic>.from(json['request_parameters'] as Map)
-          : null,
-      createdAt: json['created_at'] as String,
-      updatedAt: json['updated_at'] as String?,
+      isDefault: json['is_default'] as bool? ?? false,
+      description: json['description'] as String?,
+      capabilities: json['capabilities'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(json['capabilities'] as Map)
+          : <String, dynamic>{},
+      settings: json['settings'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(json['settings'] as Map)
+          : <String, dynamic>{},
+      createdAt: json['created_at'] as String? ?? '',
+      updatedAt: json['updated_at'] as String? ?? '',
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'version': version,
-      'model_type': modelType,
-      'description': description,
-      'accuracy_score': accuracyScore,
-      'training_date': trainingDate,
-      'is_active': isActive,
-      'model_path': modelPath,
-      'parameters': parameters,
-      'weight_range_min': weightRangeMin,
-      'weight_range_max': weightRangeMax,
-      'breed_compatibility': breedCompatibility,
-      'webhook_url': webhookUrl,
-      'prompt_template': promptTemplate,
-      'request_parameters': requestParameters,
-      'created_at': createdAt,
-      'updated_at': updatedAt,
-    };
+  String? get systemPrompt {
+    final value = settings['system_prompt'] ?? settings['systemPrompt'];
+    return value is String && value.trim().isNotEmpty ? value : null;
+  }
+
+  static double? _toDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString());
+  }
+
+  static int? _toInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString());
   }
 }
 
-/// Request para crear un modelo de IA
 class CreateAIModelRequest {
   final String name;
-  final String version;
-  final String modelType;
+  final String provider;
+  final String modelName;
+  final String? apiKeyEncrypted;
+  final String? apiEndpoint;
+  final String? apiVersion;
+  final double? defaultTemperature;
+  final int? defaultMaxTokens;
+  final double? defaultTopP;
+  final int? maxTokensPerRequest;
+  final int? maxRequestsPerDay;
+  final int? maxRequestsPerHour;
+  final double? monthlyBudgetUsd;
   final String? description;
-  final double? accuracyScore;
-  final String? trainingDate;
+  final Map<String, dynamic>? capabilities;
+  final Map<String, dynamic>? settings;
   final bool? isActive;
-  final String? modelPath;
-  final Map<String, dynamic>? parameters;
-  final double? weightRangeMin;
-  final double? weightRangeMax;
-  final Map<String, dynamic>? breedCompatibility;
-  final String? webhookUrl;
-  final String? promptTemplate;
-  final Map<String, dynamic>? requestParameters;
+  final bool? isDefault;
 
-  CreateAIModelRequest({
+  const CreateAIModelRequest({
     required this.name,
-    required this.version,
-    required this.modelType,
+    required this.provider,
+    required this.modelName,
+    this.apiKeyEncrypted,
+    this.apiEndpoint,
+    this.apiVersion,
+    this.defaultTemperature,
+    this.defaultMaxTokens,
+    this.defaultTopP,
+    this.maxTokensPerRequest,
+    this.maxRequestsPerDay,
+    this.maxRequestsPerHour,
+    this.monthlyBudgetUsd,
     this.description,
-    this.accuracyScore,
-    this.trainingDate,
+    this.capabilities,
+    this.settings,
     this.isActive,
-    this.modelPath,
-    this.parameters,
-    this.weightRangeMin,
-    this.weightRangeMax,
-    this.breedCompatibility,
-    this.webhookUrl,
-    this.promptTemplate,
-    this.requestParameters,
+    this.isDefault,
   });
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{
       'name': name,
-      'version': version,
-      'model_type': modelType,
+      'provider': provider,
+      'model_name': modelName,
     };
-    if (description != null) json['description'] = description;
-    if (accuracyScore != null) json['accuracy_score'] = accuracyScore;
-    if (trainingDate != null) json['training_date'] = trainingDate;
-    if (isActive != null) json['is_active'] = isActive;
-    if (modelPath != null) json['model_path'] = modelPath;
-    if (parameters != null) json['parameters'] = parameters;
-    if (weightRangeMin != null) json['weight_range_min'] = weightRangeMin;
-    if (weightRangeMax != null) json['weight_range_max'] = weightRangeMax;
-    if (breedCompatibility != null) json['breed_compatibility'] = breedCompatibility;
-    if (webhookUrl != null) json['webhook_url'] = webhookUrl;
-    if (promptTemplate != null) json['prompt_template'] = promptTemplate;
-    if (requestParameters != null) json['request_parameters'] = requestParameters;
+    if (apiKeyEncrypted != null) json['api_key_encrypted'] = apiKeyEncrypted;
+    if (apiEndpoint != null) json['api_endpoint'] = apiEndpoint;
+    if (apiVersion != null) json['api_version'] = apiVersion;
+    if (defaultTemperature != null) {
+      json['default_temperature'] = defaultTemperature;
+    }
+    if (defaultMaxTokens != null) {
+      json['default_max_tokens'] = defaultMaxTokens;
+    }
+    if (defaultTopP != null) {
+      json['default_top_p'] = defaultTopP;
+    }
+    if (maxTokensPerRequest != null) {
+      json['max_tokens_per_request'] = maxTokensPerRequest;
+    }
+    if (maxRequestsPerDay != null) {
+      json['max_requests_per_day'] = maxRequestsPerDay;
+    }
+    if (maxRequestsPerHour != null) {
+      json['max_requests_per_hour'] = maxRequestsPerHour;
+    }
+    if (monthlyBudgetUsd != null) {
+      json['monthly_budget_usd'] = monthlyBudgetUsd;
+    }
+    if (description != null) {
+      json['description'] = description;
+    }
+    if (capabilities != null) {
+      json['capabilities'] = capabilities;
+    }
+    if (settings != null) {
+      json['settings'] = settings;
+    }
+    if (isActive != null) {
+      json['is_active'] = isActive;
+    }
+    if (isDefault != null) {
+      json['is_default'] = isDefault;
+    }
     return json;
   }
 }
 
-/// Request para actualizar un modelo de IA
-class UpdateAIModelRequest {
-  final String? name;
-  final String? version;
-  final String? modelType;
-  final String? description;
-  final double? accuracyScore;
-  final String? trainingDate;
-  final bool? isActive;
-  final String? modelPath;
-  final Map<String, dynamic>? parameters;
-  final double? weightRangeMin;
-  final double? weightRangeMax;
-  final Map<String, dynamic>? breedCompatibility;
-  final String? webhookUrl;
-  final String? promptTemplate;
-  final Map<String, dynamic>? requestParameters;
-
-  UpdateAIModelRequest({
-    this.name,
-    this.version,
-    this.modelType,
-    this.description,
-    this.accuracyScore,
-    this.trainingDate,
-    this.isActive,
-    this.modelPath,
-    this.parameters,
-    this.weightRangeMin,
-    this.weightRangeMax,
-    this.breedCompatibility,
-    this.webhookUrl,
-    this.promptTemplate,
-    this.requestParameters,
+class UpdateAIModelRequest extends CreateAIModelRequest {
+  const UpdateAIModelRequest({
+    required super.name,
+    required super.provider,
+    required super.modelName,
+    super.apiKeyEncrypted,
+    super.apiEndpoint,
+    super.apiVersion,
+    super.defaultTemperature,
+    super.defaultMaxTokens,
+    super.defaultTopP,
+    super.maxTokensPerRequest,
+    super.maxRequestsPerDay,
+    super.maxRequestsPerHour,
+    super.monthlyBudgetUsd,
+    super.description,
+    super.capabilities,
+    super.settings,
+    super.isActive,
+    super.isDefault,
   });
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    if (name != null) json['name'] = name;
-    if (version != null) json['version'] = version;
-    if (modelType != null) json['model_type'] = modelType;
-    if (description != null) json['description'] = description;
-    if (accuracyScore != null) json['accuracy_score'] = accuracyScore;
-    if (trainingDate != null) json['training_date'] = trainingDate;
-    if (isActive != null) json['is_active'] = isActive;
-    if (modelPath != null) json['model_path'] = modelPath;
-    if (parameters != null) json['parameters'] = parameters;
-    if (weightRangeMin != null) json['weight_range_min'] = weightRangeMin;
-    if (weightRangeMax != null) json['weight_range_max'] = weightRangeMax;
-    if (breedCompatibility != null) json['breed_compatibility'] = breedCompatibility;
-    if (webhookUrl != null) json['webhook_url'] = webhookUrl;
-    if (promptTemplate != null) json['prompt_template'] = promptTemplate;
-    if (requestParameters != null) json['request_parameters'] = requestParameters;
-    return json;
-  }
 }

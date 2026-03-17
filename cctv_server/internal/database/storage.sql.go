@@ -518,6 +518,41 @@ func (q *Queries) GetFileByID(ctx context.Context, iD pgtype.UUID, tenantID pgty
 	return i, err
 }
 
+const getFileByIDGlobal = `-- name: GetFileByIDGlobal :one
+SELECT id, tenant_id, filename, original_filename, mime_type, file_size, file_hash, storage_provider, storage_bucket, storage_path, storage_url, category, related_entity_type, related_entity_id, is_processed, processed_at, metadata, uploaded_by, created_at, updated_at
+FROM storage.files
+WHERE id = $1
+LIMIT 1
+`
+
+func (q *Queries) GetFileByIDGlobal(ctx context.Context, id pgtype.UUID) (StorageFile, error) {
+	row := q.db.QueryRow(ctx, getFileByIDGlobal, id)
+	var i StorageFile
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Filename,
+		&i.OriginalFilename,
+		&i.MimeType,
+		&i.FileSize,
+		&i.FileHash,
+		&i.StorageProvider,
+		&i.StorageBucket,
+		&i.StoragePath,
+		&i.StorageUrl,
+		&i.Category,
+		&i.RelatedEntityType,
+		&i.RelatedEntityID,
+		&i.IsProcessed,
+		&i.ProcessedAt,
+		&i.Metadata,
+		&i.UploadedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getFileProcessing = `-- name: GetFileProcessing :one
 SELECT id, tenant_id, file_id, processing_type, status, result, error_message, started_at, completed_at, processing_time_ms, created_at, updated_at
 FROM storage.file_processing

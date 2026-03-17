@@ -45,7 +45,7 @@ class AppConfig {
   static const String storageConfigurationsEndpoint = '/storage/configurations';
 
   // Endpoints de modelos de IA
-  static const String aiModelsEndpoint = '/ai-models';
+  static const String aiModelsEndpoint = '/intelligence/models';
 
   // Configuración de storage
   static const String tokenKey = 'auth_token';
@@ -59,25 +59,33 @@ class AppConfig {
   // NOTA: Ya no se usa defaultTenantId
   // El backend determina automáticamente el tenant del usuario por su email
 
-  /// Obtiene la URL de una imagen a través del proxy del backend
-  /// Esto evita problemas de CORS al cargar imágenes desde PocketBase
+  /// Normaliza una URL de media para consumir avatars, logos y archivos.
+  /// Mantiene compatibilidad con URLs legacy de PocketBase.
   static String getProxiedImageUrl(String? imageUrl) {
     if (imageUrl == null || imageUrl.isEmpty) {
       return '';
     }
 
-    // Si la URL ya es del proxy, retornarla tal cual
-    if (imageUrl.contains('/storage/proxy')) {
-      return imageUrl;
+    final trimmed = imageUrl.trim();
+
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      if (trimmed.contains('/storage/proxy')) {
+        return trimmed;
+      }
+
+      // Compatibilidad temporal con archivos legacy en PocketBase.
+      if (trimmed.contains('/api/files/')) {
+        final encodedUrl = Uri.encodeComponent(trimmed);
+        return '$baseUrl/storage/proxy?url=$encodedUrl';
+      }
+
+      return trimmed;
     }
 
-    // Si la URL es de PocketBase, usar el proxy
-    if (imageUrl.contains('/api/files/')) {
-      final encodedUrl = Uri.encodeComponent(imageUrl);
-      return '$baseUrl/storage/proxy?url=$encodedUrl';
+    if (trimmed.startsWith('/')) {
+      return '$serverUrl$trimmed';
     }
 
-    // Si es otra URL (externa), retornarla tal cual
-    return imageUrl;
+    return '$serverUrl/$trimmed';
   }
 }

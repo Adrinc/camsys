@@ -76,6 +76,37 @@ Copiar `.env.example` a `.env` y configurar:
 DATABASE_URL=postgres://postgres:joselo1341@localhost:5433/symtickets?sslmode=disable
 JWT_SECRET=tu-secreto-jwt
 SERVER_PORT=8080
+MINIO_BASE_URL=http://localhost:9000
+MINIO_ACCESS_KEY=minioadmin
+MINIO_SECRET_KEY=minioadmin
+MINIO_BUCKET=symtickets
+```
+
+Para bootstrap de un modelo Claude desde CLI:
+
+```bash
+ANTHROPIC_API_KEY=tu_api_key_real
+```
+
+### Stack Docker Local Recomendado
+
+Desde la raíz del proyecto:
+
+```bash
+docker compose up -d postgres valkey nats minio pgadmin
+```
+
+Puertos por defecto del entorno local:
+
+```bash
+PostgreSQL: 5433
+Valkey: 6379
+NATS client: 4222
+NATS monitor: 8222
+MinIO API: 9000
+MinIO Console: 9001
+PgAdmin: 5050
+PocketBase legacy: 8090 (solo profile legacy)
 ```
 
 ## 🚀 Ejecutar Servidor
@@ -108,6 +139,67 @@ go build -o bin/server ./cmd/main.go
 # O directamente con go run
 go run cmd/main.go
 ```
+
+## Claude / Anthropic
+
+La administración web de modelos IA ya usa `intelligence.model_configs` y permite alta/edición de modelos `anthropic` desde `/ai-models`.
+
+Si prefieres bootstrap por CLI para un tenant existente:
+
+```bash
+cd cctv_server
+ANTHROPIC_API_KEY=tu_api_key_real \
+go run ./scripts/bootstrap_anthropic_model \
+  --tenant-id TU_TENANT_UUID \
+  --name "Claude Inventory Assistant" \
+  --model "claude-sonnet-4-5-20250929" \
+  --set-default
+```
+
+Modo simulación:
+
+```bash
+ANTHROPIC_API_KEY=tu_api_key_real \
+go run ./scripts/bootstrap_anthropic_model \
+  --tenant-id TU_TENANT_UUID \
+  --dry-run
+```
+
+## Gemini Embedding / Vertex AI
+
+El primer corte backend de búsqueda semántica de modelos de cámaras usa:
+
+- `provider = google`
+- `model_name = gemini-embedding-2-preview`
+- tablas `intelligence.embedding_documents` y `intelligence.embedding_vectors`
+- endpoint `GET /api/v1/inventory/models/search/semantic`
+
+Configuración recomendada en `intelligence.model_configs.settings`:
+
+```json
+{
+  "vertex_project_id": "mi-proyecto-gcp",
+  "vertex_location": "us-central1",
+  "service_account_json": "{...json de service account...}",
+  "query_task_type": "RETRIEVAL_QUERY",
+  "document_task_type": "RETRIEVAL_DOCUMENT",
+  "output_dimensionality": 3072
+}
+```
+
+Alternativas por variables de entorno:
+
+- `GOOGLE_VERTEX_PROJECT_ID`
+- `GOOGLE_VERTEX_LOCATION`
+- `GOOGLE_SERVICE_ACCOUNT_JSON`
+- `GOOGLE_SERVICE_ACCOUNT_JSON_BASE64`
+- `GOOGLE_VERTEX_ACCESS_TOKEN`
+
+Endpoints nuevos:
+
+- `POST /api/v1/intelligence/embeddings/reindex/models`
+- `POST /api/v1/intelligence/embeddings/reindex/model/:id`
+- `GET /api/v1/inventory/models/search/semantic?query=camara+poe+4mp`
 
 ## 📚 Documentación Swagger
 
@@ -142,5 +234,3 @@ Header requerido:
 ```
 Authorization: Bearer <tu-jwt-token>
 ```
-
-

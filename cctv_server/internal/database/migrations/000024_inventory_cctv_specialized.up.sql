@@ -2,6 +2,17 @@
 -- Tablas especializadas para inventario CCTV: Servidores NVR y Cámaras
 -- Modelo híbrido: columnas dedicadas + JSONB para flexibilidad
 
+-- Esta función se usa en varios triggers legacy del esquema CCTV.
+-- La definimos aquí de forma idempotente para que la migración sea
+-- reproducible incluso si el bootstrap anterior no la creó.
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
 -- =============================================
 -- SERVIDORES NVR/VMS (Video Management System)
 -- =============================================

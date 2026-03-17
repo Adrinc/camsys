@@ -1,5 +1,6 @@
 import '../../domain/entities/user.dart';
 import '../../../../core/models/company.dart';
+import '../../../../core/config/app_config.dart';
 
 class UserModel extends User {
   UserModel({
@@ -30,14 +31,17 @@ class UserModel extends User {
       firstName: json['first_name'] ?? json['firstName'] ?? '',
       lastName: json['last_name'] ?? json['lastName'] ?? '',
       phone: json['phone'],
-      avatarUrl: json['avatar_url'] ?? json['avatarUrl'],
-      preferredLanguage: json['preferred_language'] ?? json['preferredLanguage'],
+      avatarUrl: AppConfig.getProxiedImageUrl(
+        json['avatar_url'] ?? json['avatarUrl'],
+      ),
+      preferredLanguage:
+          json['preferred_language'] ?? json['preferredLanguage'],
       role: json['role'],
       // El backend devuelve tenant_id en el UserResponse del login
-      companyId: json['current_company_id'] ?? 
-                 json['company_id'] ?? 
-                 json['companyId'] ?? 
-                 json['tenant_id'],
+      companyId: json['current_company_id'] ??
+          json['company_id'] ??
+          json['companyId'] ??
+          json['tenant_id'],
       companies: companiesList,
     );
   }
