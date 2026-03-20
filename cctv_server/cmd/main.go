@@ -10,7 +10,6 @@ import (
 	"github.com/joho/godotenv"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	"github.com/symtickets/cctv_server/internal/clients"
 	"github.com/symtickets/cctv_server/internal/config"
 	"github.com/symtickets/cctv_server/internal/database"
 	"github.com/symtickets/cctv_server/internal/handlers"
@@ -114,9 +113,8 @@ func main() {
 		public.POST("/auth/register", authHandler.Register)
 		public.POST("/auth/login", authHandler.Login)
 
-		// Storage público para avatars/logos y proxy legacy de PocketBase.
+		// Storage público para avatars y logos.
 		storageHandlerPublic := handlers.NewStorageHandler(dbPool, queries, minioService)
-		public.GET("/storage/proxy", storageHandlerPublic.ProxyImage)
 		public.GET("/storage/public/:id", storageHandlerPublic.ServePublicFile)
 	}
 
@@ -129,23 +127,8 @@ func main() {
 		v1.POST("/auth/logout", authHandler.Logout)
 		v1.GET("/auth/me", authHandler.Me)
 
-		// Initialize PocketBase client
-		pbClient := clients.NewPocketbaseClient(cfg.PocketBaseURL)
-		pbClient.SetCollectionName(cfg.PocketBaseCollection)
-
-		if cfg.PocketBaseToken != "" {
-			pbClient.SetAuthToken(cfg.PocketBaseToken)
-		} else if cfg.PocketBaseAdminEmail != "" && cfg.PocketBaseAdminPassword != "" {
-			log.Printf("Authenticating with PocketBase as %s...", cfg.PocketBaseAdminEmail)
-			if err := pbClient.Authenticate(cfg.PocketBaseAdminEmail, cfg.PocketBaseAdminPassword); err != nil {
-				log.Printf("WARNING: Failed to authenticate with PocketBase: %v", err)
-			} else {
-				log.Println("Successfully authenticated with PocketBase")
-			}
-		}
-
 		// User endpoints
-		userHandler := handlers.NewUserHandler(dbPool, queries, pbClient, minioService)
+		userHandler := handlers.NewUserHandler(dbPool, queries, minioService)
 		users := v1.Group("/users")
 		{
 			users.GET("", userHandler.ListUsers)
@@ -220,7 +203,7 @@ func main() {
 		}
 
 		// Tenant endpoints
-		tenantHandler := handlers.NewTenantHandler(dbPool, queries, pbClient, minioService)
+		tenantHandler := handlers.NewTenantHandler(dbPool, queries, minioService)
 		tenants := v1.Group("/tenants")
 		{
 			tenants.GET("/stats", tenantHandler.GetTenantStats)

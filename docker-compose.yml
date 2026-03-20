@@ -1,14 +1,16 @@
 # docker-compose.yml
 # Stack local para desarrollo de SyMTickets CCTV
 # Servicios: PostgreSQL + Valkey + NATS + MinIO + PgAdmin
-# PocketBase queda solo como soporte legacy opcional para rescate histórico.
 
 services:
   # ============================================
   # Base de Datos - PostgreSQL 16 + pgvector
   # ============================================
   postgres:
-    image: pgvector/pgvector:pg16
+    build:
+      context: .
+      dockerfile: ./docker/postgres/Dockerfile
+    image: symtickets-postgres-local:pg16
     container_name: symtickets-postgres
     environment:
       POSTGRES_USER: ${DATABASE_USER:-postgres}
@@ -113,30 +115,6 @@ services:
       - symtickets-network
 
   # ============================================
-  # Legacy Multimedia - PocketBase (opcional)
-  # ============================================
-  pocketbase:
-    image: ghcr.io/muchobien/pocketbase:latest
-    container_name: symtickets-pocketbase
-    ports:
-      - "${POCKETBASE_PORT:-8090}:8090"
-    volumes:
-      - pocketbase_data:/pb_data
-    environment:
-      POCKETBASE_AUTH_ENABLE: "true"
-      POCKETBASE_ADMIN_URL: "/admin/"
-    command: serve --http=0.0.0.0:8090
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8090/api/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - symtickets-network
-    profiles:
-      - legacy
-
-  # ============================================
   # PgAdmin - Interfaz PostgreSQL (Opcional)
   # ============================================
   pgadmin:
@@ -163,8 +141,6 @@ volumes:
   nats_data:
     driver: local
   minio_data:
-    driver: local
-  pocketbase_data:
     driver: local
   pgadmin_data:
     driver: local
@@ -193,7 +169,6 @@ networks:
 #    - MinIO API: http://localhost:${MINIO_API_PORT:-9000}
 #    - MinIO Console: http://localhost:${MINIO_CONSOLE_PORT:-9001}
 #    - PgAdmin: http://localhost:${PGADMIN_PORT:-5050} (admin@symtickets.local / admin)
-#    - PocketBase legacy: http://localhost:${POCKETBASE_PORT:-8090} (/admin/) con profile `legacy`
 #
 # 5. Detener servicios:
 #    docker-compose down

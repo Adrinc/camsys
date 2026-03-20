@@ -15,7 +15,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/symtickets/cctv_server/internal/clients"
 	"github.com/symtickets/cctv_server/internal/database"
 	"github.com/symtickets/cctv_server/internal/middleware"
 	objectstorage "github.com/symtickets/cctv_server/internal/storage"
@@ -24,15 +23,13 @@ import (
 type TenantHandler struct {
 	db       *pgxpool.Pool
 	queries  *database.Queries
-	pbClient *clients.PocketbaseClient
 	storage  *objectstorage.MinIOService
 }
 
-func NewTenantHandler(db *pgxpool.Pool, queries *database.Queries, pbClient *clients.PocketbaseClient, storage *objectstorage.MinIOService) *TenantHandler {
+func NewTenantHandler(db *pgxpool.Pool, queries *database.Queries, storage *objectstorage.MinIOService) *TenantHandler {
 	return &TenantHandler{
 		db:       db,
 		queries:  queries,
-		pbClient: pbClient,
 		storage:  storage,
 	}
 }

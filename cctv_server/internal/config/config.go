@@ -17,11 +17,6 @@ type Config struct {
 	MinIOBucket             string
 	MinIORegion             string
 	MinIOUseSSL             string
-	PocketBaseURL           string
-	PocketBaseToken         string
-	PocketBaseCollection    string
-	PocketBaseAdminEmail    string
-	PocketBaseAdminPassword string
 }
 
 func Load() (*Config, error) {
@@ -38,11 +33,6 @@ func Load() (*Config, error) {
 		MinIOBucket:             getEnv("MINIO_BUCKET", ""),
 		MinIORegion:             getEnv("MINIO_REGION", "us-east-1"),
 		MinIOUseSSL:             getEnv("MINIO_USE_SSL", ""),
-		PocketBaseURL:           getEnv("POCKETBASE_URL", "http://127.0.0.1:8090"),
-		PocketBaseToken:         getEnv("POCKETBASE_TOKEN", ""),
-		PocketBaseCollection:    getEnv("POCKETBASE_COLLECTION", "users_avatars"),
-		PocketBaseAdminEmail:    getEnv("POCKETBASE_ADMIN_EMAIL", ""),
-		PocketBaseAdminPassword: getEnv("POCKETBASE_ADMIN_PASSWORD", ""),
 	}
 
 	// Validar configuración requerida

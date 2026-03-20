@@ -10,6 +10,18 @@ import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
 import '../../../auth/data/models/login_request_model.dart';
 
+class _DevelopmentLoginUser {
+  const _DevelopmentLoginUser({
+    required this.label,
+    required this.email,
+    required this.description,
+  });
+
+  final String label;
+  final String email;
+  final String description;
+}
+
 /// Página de login para SymTickets CCTV
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -26,6 +38,35 @@ class _LoginPageState extends State<LoginPage>
   bool _obscurePassword = true;
   bool _rememberMe = false;
   String? _errorMessage;
+
+  static const String _developmentPassword = 'Password123!';
+  static const List<_DevelopmentLoginUser> _developmentUsers = [
+    _DevelopmentLoginUser(
+      label: 'Administrador',
+      email: 'admin@demo.com',
+      description: 'Acceso completo para validar flujos administrativos.',
+    ),
+    _DevelopmentLoginUser(
+      label: 'Operador',
+      email: 'operador@demo.com',
+      description: 'Útil para revisar operación diaria y tickets.',
+    ),
+    _DevelopmentLoginUser(
+      label: 'Técnico',
+      email: 'tecnico@demo.com',
+      description: 'Ideal para pruebas de atención y trabajo en campo.',
+    ),
+    _DevelopmentLoginUser(
+      label: 'Visualizador',
+      email: 'viewer@demo.com',
+      description: 'Permite validar permisos de solo lectura.',
+    ),
+    _DevelopmentLoginUser(
+      label: 'Usuario',
+      email: 'usuario@demo.com',
+      description: 'Perfil base para pruebas generales.',
+    ),
+  ];
 
   // Gestión de tenants - ya no se usa, se usa tenant por defecto
   TenantModel? _selectedTenant;
@@ -63,6 +104,20 @@ class _LoginPageState extends State<LoginPage>
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  bool get _showDevelopmentUsers => kDebugMode;
+
+  void _applyDevelopmentUser(_DevelopmentLoginUser user, {bool submit = false}) {
+    setState(() {
+      _emailController.text = user.email;
+      _passwordController.text = _developmentPassword;
+      _errorMessage = null;
+    });
+
+    if (submit) {
+      _handleLogin();
+    }
   }
 
   void _handleLogin() {
@@ -416,6 +471,11 @@ class _LoginPageState extends State<LoginPage>
           ),
           const SizedBox(height: 40),
 
+          if (_showDevelopmentUsers) ...[
+            _buildDevelopmentUsersPanel(isDark),
+            const SizedBox(height: 24),
+          ],
+
           // Error message
           if (_errorMessage != null) ...[
             Container(
@@ -670,6 +730,133 @@ class _LoginPageState extends State<LoginPage>
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDevelopmentUsersPanel(bool isDark) {
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Theme.of(context).primaryColor.withValues(alpha: 0.18);
+    final cardColor = isDark
+        ? Colors.white.withValues(alpha: 0.04)
+        : Theme.of(context).primaryColor.withValues(alpha: 0.05);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.science_outlined,
+                size: 18,
+                color: Theme.of(context).primaryColor,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Accesos de desarrollo',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Todos usan la contraseña $_developmentPassword. Solo se muestran en modo desarrollo.',
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.45,
+              color: isDark ? Colors.white70 : Colors.black54,
+            ),
+          ),
+          const SizedBox(height: 14),
+          ..._developmentUsers.map(
+            (user) => Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.grey.withValues(alpha: 0.18),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user.label,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          user.email,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(context).primaryColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          user.description,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.35,
+                            color: isDark ? Colors.white60 : Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => _applyDevelopmentUser(user),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Theme.of(context).primaryColor,
+                          side: BorderSide(
+                            color:
+                                Theme.of(context).primaryColor.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: const Text('Usar'),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: () => _applyDevelopmentUser(user, submit: true),
+                        child: const Text('Entrar'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],

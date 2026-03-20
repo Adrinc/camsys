@@ -10,8 +10,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -344,14 +342,6 @@ func deletePreviousEntityFiles(
 }
 
 func downloadSource(sourceURL string) ([]byte, string, string, error) {
-	if localPath, ok := resolvePocketBaseLocalPath(sourceURL); ok {
-		data, err := os.ReadFile(localPath)
-		if err == nil {
-			contentType := http.DetectContentType(data)
-			return data, contentType, filepath.Base(localPath), nil
-		}
-	}
-
 	client := &http.Client{Timeout: 60 * time.Second}
 	resp, err := client.Get(sourceURL)
 	if err != nil {
@@ -379,38 +369,6 @@ func downloadSource(sourceURL string) ([]byte, string, string, error) {
 	}
 
 	return data, contentType, fileName, nil
-}
-
-func resolvePocketBaseLocalPath(sourceURL string) (string, bool) {
-	parsed, err := url.Parse(sourceURL)
-	if err != nil {
-		return "", false
-	}
-
-	segments := strings.Split(strings.Trim(parsed.Path, "/"), "/")
-	if len(segments) < 5 {
-		return "", false
-	}
-
-	if segments[0] != "api" || segments[1] != "files" {
-		return "", false
-	}
-
-	collection := segments[2]
-	recordID := segments[3]
-	fileName := segments[4]
-
-	baseDir, err := os.Getwd()
-	if err != nil {
-		return "", false
-	}
-
-	candidate := filepath.Join(baseDir, "pocketbase", "pb_data", "storage", collection, recordID, fileName)
-	if _, statErr := os.Stat(candidate); statErr == nil {
-		return candidate, true
-	}
-
-	return "", false
 }
 
 func isStoragePublicURL(value string) bool {

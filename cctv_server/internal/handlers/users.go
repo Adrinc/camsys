@@ -17,7 +17,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/symtickets/cctv_server/internal/clients"
 	"github.com/symtickets/cctv_server/internal/database"
 	"github.com/symtickets/cctv_server/internal/middleware"
 	objectstorage "github.com/symtickets/cctv_server/internal/storage"
@@ -26,15 +25,13 @@ import (
 type UserHandler struct {
 	db       *pgxpool.Pool
 	queries  *database.Queries
-	pbClient *clients.PocketbaseClient
 	storage  *objectstorage.MinIOService
 }
 
-func NewUserHandler(db *pgxpool.Pool, queries *database.Queries, pbClient *clients.PocketbaseClient, storage *objectstorage.MinIOService) *UserHandler {
+func NewUserHandler(db *pgxpool.Pool, queries *database.Queries, storage *objectstorage.MinIOService) *UserHandler {
 	return &UserHandler{
 		db:       db,
 		queries:  queries,
-		pbClient: pbClient,
 		storage:  storage,
 	}
 }

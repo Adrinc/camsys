@@ -323,107 +323,6 @@ func (h *StorageHandler) ServePublicFile(c *gin.Context) {
 	h.streamStoredFile(c, file, publicModuleForCategory(file.Category))
 }
 
-// ProxyImage godoc
-// @Summary Proxy image from PocketBase
-// @Description Proxy an image from PocketBase to avoid CORS issues
-// @Tags storage
-// @Produce image/jpeg,image/png,image/gif,image/webp,image/svg+xml
-// @Param url query string true "PocketBase image URL"
-// @Success 200 {file} binary
-// @Failure 400 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
-// @Router /storage/proxy [get]
-func (h *StorageHandler) ProxyImage(c *gin.Context) {
-	imageURL := c.Query("url")
-
-	if imageURL == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "url parameter is required"})
-		return
-	}
-
-	// Validar que la URL sea de PocketBase (seguridad)
-	// Esto evita que el proxy sea usado para acceder a URLs arbitrarias
-	if !isValidPocketBaseURL(imageURL) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid PocketBase URL"})
-		return
-	}
-
-	// Hacer request a PocketBase
-	client := &http.Client{
-		Timeout: 30 * time.Second,
-	}
-
-	resp, err := client.Get(imageURL)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch image from PocketBase"})
-		return
-	}
-	defer resp.Body.Close()
-
-	// Verificar que la respuesta sea exitosa
-	if resp.StatusCode != http.StatusOK {
-		c.JSON(http.StatusNotFound, gin.H{"error": "image not found in PocketBase"})
-		return
-	}
-
-	// Copiar headers importantes
-	contentType := resp.Header.Get("Content-Type")
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-
-	c.Header("Content-Type", contentType)
-	c.Header("Content-Length", resp.Header.Get("Content-Length"))
-	c.Header("Cache-Control", "public, max-age=31536000") // Cache por 1 año
-	c.Header("Access-Control-Allow-Origin", "*")          // Permitir CORS
-
-	// Copiar el contenido de la imagen
-	_, err = io.Copy(c.Writer, resp.Body)
-	if err != nil {
-		// Si falla al copiar, no podemos enviar JSON porque ya empezamos a escribir la respuesta
-		c.Abort()
-		return
-	}
-}
-
-// isValidPocketBaseURL valida que la URL sea de PocketBase
-func isValidPocketBaseURL(url string) bool {
-	// Verificar que la URL contenga /api/files/ que es el patrón de PocketBase
-	// También verificar que sea localhost o 127.0.0.1 para seguridad
-	if len(url) < 10 {
-		return false
-	}
-
-	// Debe contener /api/files/ (patrón de PocketBase)
-	if !contains(url, "/api/files/") {
-		return false
-	}
-
-	// Debe ser localhost o 127.0.0.1 (seguridad)
-	if !contains(url, "localhost") && !contains(url, "127.0.0.1") {
-		return false
-	}
-
-	return true
-}
-
-// contains verifica si una cadena contiene una subcadena
-func contains(s, substr string) bool {
-	return len(s) >= len(substr) && (s == substr || len(s) > len(substr) &&
-		(s[:len(substr)] == substr || s[len(s)-len(substr):] == substr ||
-			findSubstring(s, substr)))
-}
-
-// findSubstring busca una subcadena en una cadena
-func findSubstring(s, substr string) bool {
-	for i := 0; i <= len(s)-len(substr); i++ {
-		if s[i:i+len(substr)] == substr {
-			return true
-		}
-	}
-	return false
-}
-
 // Helper para convertir *string a pgtype.UUID (empty si nil)
 func pgUUIDOrEmpty(s *string) pgtype.UUID {
 	if s == nil || *s == "" {
@@ -445,10 +344,6 @@ func (h *StorageHandler) streamStoredFile(c *gin.Context, file database.StorageF
 		file.StoragePath,
 	)
 	if err != nil {
-		if file.StorageUrl != nil && isValidPocketBaseURL(*file.StorageUrl) {
-			proxyLegacyURL(c, *file.StorageUrl)
-			return
-		}
 		c.JSON(http.StatusNotFound, gin.H{"error": "file content not available"})
 		return
 	}
@@ -495,35 +390,6 @@ func buildAbsoluteURL(c *gin.Context, path string) string {
 		scheme = forwardedProto
 	}
 	return fmt.Sprintf("%s://%s%s", scheme, c.Request.Host, path)
-}
-
-func proxyLegacyURL(c *gin.Context, imageURL string) {
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Get(imageURL)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch legacy image"})
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		c.JSON(http.StatusNotFound, gin.H{"error": "legacy image not found"})
-		return
-	}
-
-	contentType := resp.Header.Get("Content-Type")
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-
-	c.Header("Content-Type", contentType)
-	c.Header("Content-Length", resp.Header.Get("Content-Length"))
-	c.Header("Cache-Control", "public, max-age=31536000")
-	c.Header("Access-Control-Allow-Origin", "*")
-
-	if _, err := io.Copy(c.Writer, resp.Body); err != nil {
-		c.Abort()
-	}
 }
 
 func stringPtrValueOrEmpty(value *string) string {

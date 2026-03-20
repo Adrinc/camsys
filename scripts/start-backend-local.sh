@@ -13,7 +13,6 @@ NATS_MONITOR_PORT="${NATS_MONITOR_PORT:-8222}"
 MINIO_API_PORT="${MINIO_API_PORT:-9007}"
 MINIO_CONSOLE_PORT="${MINIO_CONSOLE_PORT:-9008}"
 PGADMIN_PORT="${PGADMIN_PORT:-5057}"
-POCKETBASE_PORT="${POCKETBASE_PORT:-8097}"
 SERVER_PORT="${SERVER_PORT:-8081}"
 
 DATABASE_USER="${DATABASE_USER:-postgres}"
@@ -25,7 +24,6 @@ MINIO_BUCKET="${MINIO_BUCKET:-symtickets}"
 
 SEED_DEMO=false
 BOOTSTRAP_CLAUDE=false
-WITH_LEGACY=false
 
 usage() {
   cat <<EOF
@@ -35,7 +33,6 @@ Uso:
 Opciones:
   --seed-demo           Carga tenant y usuarios demo si no existen
   --bootstrap-claude    Registra Claude para el tenant demo si ANTHROPIC_API_KEY esta disponible
-  --with-legacy         Levanta PocketBase legacy tambien
   --help                Muestra esta ayuda
 
 Puertos por defecto:
@@ -58,10 +55,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --bootstrap-claude)
       BOOTSTRAP_CLAUDE=true
-      shift
-      ;;
-    --with-legacy)
-      WITH_LEGACY=true
       shift
       ;;
     --help|-h)
@@ -166,16 +159,12 @@ bootstrap_claude() {
 start_compose() {
   echo "Levantando infraestructura Docker..."
   export DATABASE_PORT REDIS_PORT NATS_CLIENT_PORT NATS_MONITOR_PORT
-  export MINIO_API_PORT MINIO_CONSOLE_PORT PGADMIN_PORT POCKETBASE_PORT
+  export MINIO_API_PORT MINIO_CONSOLE_PORT PGADMIN_PORT
   export DATABASE_USER DATABASE_PASSWORD DATABASE_NAME
   export MINIO_ACCESS_KEY MINIO_SECRET_KEY MINIO_BUCKET
 
   local services=(postgres valkey nats minio pgadmin)
-  if [[ "$WITH_LEGACY" == "true" ]]; then
-    docker compose --profile legacy up -d "${services[@]}" pocketbase
-  else
-    docker compose up -d "${services[@]}"
-  fi
+  docker compose up -d "${services[@]}"
 }
 
 print_summary() {
@@ -239,6 +228,5 @@ export MINIO_ACCESS_KEY
 export MINIO_SECRET_KEY
 export MINIO_BUCKET
 export SERVER_PORT
-export POCKETBASE_URL="http://127.0.0.1:${POCKETBASE_PORT}"
 
 go run ./cmd/main.go

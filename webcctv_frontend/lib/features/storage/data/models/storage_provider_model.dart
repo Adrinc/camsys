@@ -2,7 +2,7 @@
 class StorageProviderModel {
   final String id;
   final String name;
-  final String code; // pocketbase, minio, cloudinary, aws_s3, google_cloud
+  final String code; // minio, cloudinary, aws_s3, google_cloud
   final String? description;
   final bool isActive;
   final bool isConnected;

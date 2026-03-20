@@ -161,7 +161,7 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Agrega una conexión a PocketBase o MinIO para comenzar',
+            'Agrega una conexión a MinIO u otro storage compatible para comenzar',
             style: TextStyle(color: Colors.grey),
           ),
         ],
@@ -170,7 +170,7 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
   }
 
   Widget _buildConfigCard(StorageConfigurationModel config) {
-    final isPocketBase = config.providerName == 'pocketbase';
+    final isMinio = config.providerName == 'minio';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -178,10 +178,10 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
       child: ExpansionTile(
         leading: CircleAvatar(
           backgroundColor:
-              isPocketBase ? Colors.blue.shade100 : Colors.orange.shade100,
+              isMinio ? Colors.orange.shade100 : Colors.blueGrey.shade100,
           child: Icon(
-            isPocketBase ? Icons.storage : Icons.cloud_queue,
-            color: isPocketBase ? Colors.blue : Colors.orange,
+            isMinio ? Icons.cloud_queue : Icons.storage,
+            color: isMinio ? Colors.orange : Colors.blueGrey,
           ),
         ),
         title: Text(config.configName,
@@ -266,13 +266,9 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
         TextEditingController(text: config?.configName ?? '');
     final hostController =
         TextEditingController(text: config?.host ?? config?.baseUrl ?? '');
-    final portController =
-        TextEditingController(text: config?.port?.toString() ?? '');
     final userController = TextEditingController(text: config?.username ?? '');
     final passController = TextEditingController(
         text: config?.passwordText ?? config?.apiKey ?? '');
-    final secretController =
-        TextEditingController(text: config?.secretKey ?? '');
     final bucketController =
         TextEditingController(text: config?.bucketName ?? '');
     bool isDefault = config?.isDefault ?? false;
@@ -304,15 +300,8 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
                         : (val) {
                             setDialogState(() {
                               selectedProvider = val;
-                              if (val?.providerName == 'pocketbase') {
-                                hostController.text = '127.0.0.1';
-                                portController.text = '8090';
-                                nameController.text = 'PocketBase Local';
-                              } else {
-                                hostController.clear();
-                                portController.clear();
-                                nameController.clear();
-                              }
+                              hostController.clear();
+                              nameController.clear();
                             });
                           },
                   ),
@@ -321,7 +310,7 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
                     controller: nameController,
                     decoration: const InputDecoration(
                         labelText: 'Nombre de la conexión',
-                        hintText: 'Ej: PocketBase Principal'),
+                        hintText: 'Ej: MinIO Principal'),
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -330,87 +319,36 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
                         flex: 3,
                         child: TextField(
                           controller: hostController,
-                          decoration: InputDecoration(
-                            labelText:
-                                selectedProvider?.providerName == 'pocketbase'
-                                    ? 'Host'
-                                    : 'Base URL',
-                            hintText:
-                                selectedProvider?.providerName == 'pocketbase'
-                                    ? '127.0.0.1'
-                                    : 'https://...',
+                          decoration: const InputDecoration(
+                            labelText: 'Base URL',
+                            hintText: 'https://...',
                           ),
                         ),
                       ),
-                      if (selectedProvider?.providerName == 'pocketbase') ...[
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextField(
-                            controller: portController,
-                            decoration: const InputDecoration(
-                                labelText: 'Puerto', hintText: '8090'),
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (selectedProvider?.providerName != 'pocketbase') ...[
-                    TextField(
-                      controller: userController,
-                      decoration: const InputDecoration(
-                        labelText: 'Access Key / API Key',
+                  TextField(
+                    controller: userController,
+                    decoration: const InputDecoration(
+                      labelText: 'Access Key / API Key',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: passController,
+                    decoration: InputDecoration(
+                      labelText: 'Secret Key',
+                      suffixIcon: IconButton(
+                        icon: Icon(isObscure
+                            ? Icons.visibility
+                            : Icons.visibility_off),
+                        onPressed: () =>
+                            setDialogState(() => isObscure = !isObscure),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: passController,
-                      decoration: InputDecoration(
-                        labelText: 'Secret Key',
-                        suffixIcon: IconButton(
-                          icon: Icon(isObscure
-                              ? Icons.visibility
-                              : Icons.visibility_off),
-                          onPressed: () =>
-                              setDialogState(() => isObscure = !isObscure),
-                        ),
-                      ),
-                      obscureText: isObscure,
-                    ),
-                  ] else ...[
-                    TextField(
-                      controller: userController,
-                      decoration: const InputDecoration(
-                        labelText: 'Usuario Admin (Email)',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: passController,
-                      decoration: InputDecoration(
-                        labelText: 'Contraseña',
-                        suffixIcon: IconButton(
-                          icon: Icon(isObscure
-                              ? Icons.visibility
-                              : Icons.visibility_off),
-                          onPressed: () =>
-                              setDialogState(() => isObscure = !isObscure),
-                        ),
-                      ),
-                      obscureText: isObscure,
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: bucketController,
-                      decoration: const InputDecoration(
-                        labelText: 'Nombre de Colección (Opcional)',
-                        hintText: 'users',
-                        helperText:
-                            'Dejar vacío para usar colecciones por defecto',
-                      ),
-                    ),
-                  ],
+                    obscureText: isObscure,
+                  ),
                   if (selectedProvider?.providerName == 'minio') ...[
                     const SizedBox(height: 16),
                     TextField(
@@ -439,13 +377,10 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
                 selectedProvider!.id,
                 nameController.text,
                 hostController.text,
-                portController.text,
                 userController.text,
                 passController.text,
-                secretController.text,
                 bucketController.text,
                 isDefault,
-                selectedProvider!.providerName,
               ),
               child: const Text('Guardar'),
             ),
@@ -460,13 +395,10 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
     int providerId,
     String name,
     String host,
-    String port,
     String user,
     String pass,
-    String secret,
     String bucket,
     bool isDefault,
-    String providerName,
   ) async {
     try {
       final token = await TokenManager.getToken();
@@ -477,18 +409,10 @@ class _StorageConfigTabState extends State<StorageConfigTab> {
         'is_active': true,
       };
 
-      if (providerName == 'pocketbase') {
-        data['host'] = host;
-        data['port'] = int.tryParse(port) ?? 8090;
-        data['username'] = user;
-        data['password_text'] = pass;
-        data['bucket_name'] = bucket;
-      } else {
-        data['base_url'] = host;
-        data['api_key'] = user;
-        data['secret_key'] = pass;
-        data['bucket_name'] = bucket;
-      }
+      data['base_url'] = host;
+      data['api_key'] = user;
+      data['secret_key'] = pass;
+      data['bucket_name'] = bucket;
 
       if (id != null) {
         await _dio.put(

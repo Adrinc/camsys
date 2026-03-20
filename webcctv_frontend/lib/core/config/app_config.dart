@@ -60,7 +60,6 @@ class AppConfig {
   // El backend determina automáticamente el tenant del usuario por su email
 
   /// Normaliza una URL de media para consumir avatars, logos y archivos.
-  /// Mantiene compatibilidad con URLs legacy de PocketBase.
   static String getProxiedImageUrl(String? imageUrl) {
     if (imageUrl == null || imageUrl.isEmpty) {
       return '';
@@ -69,16 +68,6 @@ class AppConfig {
     final trimmed = imageUrl.trim();
 
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      if (trimmed.contains('/storage/proxy')) {
-        return trimmed;
-      }
-
-      // Compatibilidad temporal con archivos legacy en PocketBase.
-      if (trimmed.contains('/api/files/')) {
-        final encodedUrl = Uri.encodeComponent(trimmed);
-        return '$baseUrl/storage/proxy?url=$encodedUrl';
-      }
-
       return trimmed;
     }
 

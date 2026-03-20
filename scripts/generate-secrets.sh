@@ -13,11 +13,6 @@ DB_PASSWORD=$(openssl rand -base64 24 | tr -d "=+/" | cut -c1-32)
 echo "DB_PASSWORD=$DB_PASSWORD"
 echo ""
 
-# Generar PocketBase password
-POCKETBASE_PASSWORD=$(openssl rand -base64 16 | tr -d "=+/" | cut -c1-24)
-echo "POCKETBASE_PASSWORD=$POCKETBASE_PASSWORD"
-echo ""
-
 echo "✅ Secretos generados. Guarda estos valores de forma segura!"
 echo ""
 echo "⚠️  IMPORTANTE:"

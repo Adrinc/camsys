@@ -70,22 +70,6 @@ class _StorageProviderFormPageState extends State<StorageProviderFormPage> {
       _configControllers['region'] = TextEditingController(
         text: _configuration['region'] ?? '',
       );
-    } else if (code == 'pocketbase') {
-      _configControllers['base_url'] = TextEditingController(
-        text: _configuration['base_url'] ?? '',
-      );
-      _configControllers['email'] = TextEditingController(
-        text: _configuration['email'] ?? '',
-      );
-      _configControllers['password'] = TextEditingController(
-        text: _configuration['password'] ?? '',
-      );
-      _configControllers['database_name'] = TextEditingController(
-        text: _configuration['database_name'] ?? '',
-      );
-      _configControllers['bucket_name'] = TextEditingController(
-        text: _configuration['bucket_name'] ?? '',
-      );
     } else if (code == 'cloudinary') {
       _configControllers['cloud_name'] = TextEditingController(
         text: _configuration['cloud_name'] ?? '',
@@ -142,7 +126,7 @@ class _StorageProviderFormPageState extends State<StorageProviderFormPage> {
               controller: _codeController,
               decoration: const InputDecoration(
                 labelText: 'Código *',
-                hintText: 'minio, pocketbase, aws_s3, etc.',
+                hintText: 'minio, aws_s3, google_cloud, etc.',
                 border: OutlineInputBorder(),
               ),
               enabled: widget.provider == null,
@@ -254,62 +238,6 @@ class _StorageProviderFormPageState extends State<StorageProviderFormPage> {
               hintText: 'us-east-1',
               border: OutlineInputBorder(),
             ),
-          ),
-        ],
-      );
-    } else if (code == 'pocketbase') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Configuración',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _configControllers['base_url'],
-            decoration: const InputDecoration(
-              labelText: 'Base URL',
-              hintText: 'http://localhost:8090',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _configControllers['database_name'],
-            decoration: const InputDecoration(
-              labelText: 'Collection/Bucket',
-              hintText: 'userscctvphotos',
-              border: OutlineInputBorder(),
-              helperText:
-                  'Nombre de la colección en PocketBase para los avatares',
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _configControllers['bucket_name'],
-            decoration: const InputDecoration(
-              labelText: 'Bucket (opcional)',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _configControllers['email'],
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _configControllers['password'],
-            decoration: const InputDecoration(
-              labelText: 'Password',
-              border: OutlineInputBorder(),
-            ),
-            obscureText: true,
           ),
         ],
       );

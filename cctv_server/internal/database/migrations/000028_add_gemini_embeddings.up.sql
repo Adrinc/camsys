@@ -30,7 +30,7 @@ CREATE TABLE intelligence.embedding_vectors (
     task_type VARCHAR(50) NOT NULL,
     modality VARCHAR(20) NOT NULL DEFAULT 'text',
     dimensions INT NOT NULL DEFAULT 3072,
-    embedding vector(3072) NOT NULL,
+    embedding halfvec(3072) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_embedding_vectors_doc_model_task UNIQUE (document_id, model_config_id, task_type, modality)
 );
@@ -46,9 +46,9 @@ CREATE INDEX idx_embedding_vectors_document
 
 CREATE INDEX idx_embedding_vectors_hnsw
     ON intelligence.embedding_vectors
-    USING hnsw (embedding vector_cosine_ops);
+    USING hnsw (embedding halfvec_cosine_ops);
 
 COMMENT ON TABLE intelligence.embedding_documents IS 'Documentos indexables para búsqueda semántica por tenant';
 COMMENT ON TABLE intelligence.embedding_vectors IS 'Embeddings generados por proveedor/modelo para búsqueda vectorial';
 COMMENT ON COLUMN intelligence.embedding_documents.content_hash IS 'Hash SHA-256 del contenido indexado';
-COMMENT ON COLUMN intelligence.embedding_vectors.embedding IS 'Vector semántico almacenado con pgvector';
+COMMENT ON COLUMN intelligence.embedding_vectors.embedding IS 'Vector semántico almacenado como halfvec para soportar Gemini 3072D con índice HNSW';

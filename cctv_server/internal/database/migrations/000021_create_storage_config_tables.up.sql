@@ -1,6 +1,6 @@
 -- 000021_create_storage_config_tables.up.sql
 -- Agregar tablas de configuración de proveedores de almacenamiento
--- Basado en el esquema de systemcattle para soportar múltiples proveedores (PocketBase, MinIO, etc.)
+-- Basado en el esquema de systemcattle para soportar múltiples proveedores de object storage
 -- Paso 1: Función para actualizar timestamps si no existe
 CREATE OR REPLACE FUNCTION storage.update_storage_timestamp() RETURNS TRIGGER AS $$ BEGIN NEW.updated_at = CURRENT_TIMESTAMP;
 RETURN NEW;
@@ -10,7 +10,7 @@ $$ LANGUAGE plpgsql;
 CREATE TABLE IF NOT EXISTS storage.storage_providers (
     id SERIAL PRIMARY KEY,
     provider_name VARCHAR(50) UNIQUE NOT NULL,
-    -- pocketbase, minio, aws_s3, etc.
+    -- minio, aws_s3, etc.
     display_name VARCHAR(100) NOT NULL,
     description TEXT,
     provider_type VARCHAR(30) NOT NULL DEFAULT 'database',
@@ -91,13 +91,6 @@ INSERT INTO storage.storage_providers (
         configuration_schema
     )
 VALUES (
-        'pocketbase',
-        'PocketBase',
-        'Sistema de backend local con SQLite. Ideal para imágenes de usuarios y metadatos rápidos.',
-        'database',
-        '{"required": ["host", "port", "username", "password"]}'::jsonb
-    ),
-    (
         'minio',
         'MinIO Object Storage',
         'Almacenamiento de objetos compatible con S3, ideal para grandes volúmenes de multimedia.',

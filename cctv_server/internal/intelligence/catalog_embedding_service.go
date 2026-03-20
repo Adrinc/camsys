@@ -241,8 +241,8 @@ func (s *CatalogEmbeddingService) SearchCameraModels(ctx context.Context, tenant
 			m.datasheet_url,
 			m.image_url,
 			d.content_summary,
-			(v.embedding <=> $3::vector) AS distance,
-			GREATEST(0, 1 - (v.embedding <=> $3::vector)) AS similarity_score
+			(v.embedding <=> $3::halfvec) AS distance,
+			GREATEST(0, 1 - (v.embedding <=> $3::halfvec)) AS similarity_score
 		FROM intelligence.embedding_vectors v
 		JOIN intelligence.embedding_documents d
 		  ON d.id = v.document_id
@@ -258,7 +258,7 @@ func (s *CatalogEmbeddingService) SearchCameraModels(ctx context.Context, tenant
 		  AND d.entity_type = $5
 		  AND m.is_active = true
 		  AND et.category = 'cameras'
-		ORDER BY v.embedding <=> $3::vector ASC
+		ORDER BY v.embedding <=> $3::halfvec ASC
 		LIMIT $6
 	`, tenantID, config.ID, vectorLiteral, settings.DocumentTaskType, defaultCatalogModelEntityType, limit)
 	if err != nil {
@@ -393,7 +393,7 @@ func (s *CatalogEmbeddingService) reindexCatalogModel(
 			dimensions,
 			embedding
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, 'text', $7, $8::vector
+			$1, $2, $3, $4, $5, $6, 'text', $7, $8::halfvec
 		)
 	`, tenantID, documentID, config.ID, config.Provider, config.ModelName, settings.DocumentTaskType, defaultEmbeddingDimensions, formatVectorLiteral(embedding)); err != nil {
 		return err

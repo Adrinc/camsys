@@ -73,13 +73,13 @@ func (h *StorageConfigHandler) ListConfigurations(c *gin.Context) {
 		return
 	}
 
-	responses := make([]StorageConfigurationResponse, len(configs))
-	for i, sc := range configs {
+	responses := make([]StorageConfigurationResponse, 0, len(configs))
+	for _, sc := range configs {
 		var addConfig, modMappings map[string]interface{}
 		json.Unmarshal(sc.AdditionalConfig, &addConfig)
 		json.Unmarshal(sc.ModuleMappings, &modMappings)
 
-		responses[i] = StorageConfigurationResponse{
+		responses = append(responses, StorageConfigurationResponse{
 			ID:                  pgUUIDToString(sc.ID),
 			TenantID:            pgUUIDToString(sc.TenantID),
 			ProviderID:          sc.ProviderID,
@@ -103,7 +103,7 @@ func (h *StorageConfigHandler) ListConfigurations(c *gin.Context) {
 			ModuleMappings:      modMappings,
 			CreatedAt:           sc.CreatedAt.Time.String(),
 			UpdatedAt:           sc.UpdatedAt.Time.String(),
-		}
+		})
 	}
 
 	c.JSON(http.StatusOK, responses)

@@ -106,7 +106,6 @@ NATS monitor: 8222
 MinIO API: 9000
 MinIO Console: 9001
 PgAdmin: 5050
-PocketBase legacy: 8090 (solo profile legacy)
 ```
 
 ## 🚀 Ejecutar Servidor
@@ -194,6 +193,11 @@ Alternativas por variables de entorno:
 - `GOOGLE_SERVICE_ACCOUNT_JSON`
 - `GOOGLE_SERVICE_ACCOUNT_JSON_BASE64`
 - `GOOGLE_VERTEX_ACCESS_TOKEN`
+
+## Storage Actual
+
+- almacenamiento operativo: `MinIO`
+- arranque local: `docker compose` + `start-backend-local.sh`
 
 Endpoints nuevos:
 
