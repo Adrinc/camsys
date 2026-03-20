@@ -68,7 +68,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         'password': password,
         'first_name': firstName,
         'last_name': lastName,
-        'phone': phone,
+        'phone': ?phone,
       },
     );
 
