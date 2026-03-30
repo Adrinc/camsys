@@ -6,7 +6,9 @@ description: Skill para implementar sistema de temas y personalización visual
 # Skill: config-themes
 
 ## Propósito
+
 Este skill genera un módulo de **Temas y Personalización Visual** que permite:
+
 - Temas claros/oscuros dinámicos
 - Colores personalizables por tenant
 - Persistencia de preferencias
@@ -16,16 +18,16 @@ Este skill genera un módulo de **Temas y Personalización Visual** que permite:
 
 ## Variantes Disponibles
 
-| Variante | Descripción |
-|----------|-------------|
-| **basic** | Tema claro/oscuro con colores de marca |
-| **full** | Personalización completa por tenant + presets + exportación |
+| Variante  | Descripción                                                 |
+| --------- | ----------------------------------------------------------- |
+| **basic** | Tema claro/oscuro con colores de marca                      |
+| **full**  | Personalización completa por tenant + presets + exportación |
 
 ---
 
 ## Estructura de Archivos a Crear
 
-```
+```text
 proyecto/
 ├── backend/
 │   └── internal/
@@ -98,17 +100,17 @@ CREATE TABLE public.theme_settings (
 
 ## Paso 2: API Backend
 
-### Endpoints:
+### Endpoints
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | /settings/theme | Obtener tema actual |
-| PUT | /settings/theme | Actualizar tema |
-| GET | /settings/theme/presets | Listar presets disponibles |
-| POST | /settings/theme/presets | Guardar preset personalizado |
-| DELETE | /settings/theme/presets/:id | Eliminar preset |
+| Método | Ruta                        | Descripción                  |
+| ------ | --------------------------- | ---------------------------- |
+| GET    | /settings/theme             | Obtener tema actual          |
+| PUT    | /settings/theme             | Actualizar tema              |
+| GET    | /settings/theme/presets     | Listar presets disponibles   |
+| POST   | /settings/theme/presets     | Guardar preset personalizado |
+| DELETE | /settings/theme/presets/:id | Eliminar preset              |
 
-### DTOs:
+### DTOs
 
 ```go
 type ThemeSettings struct {

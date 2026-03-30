@@ -46,7 +46,7 @@ graph TB
 
 ### 1.1 Estructura de Archivos
 
-```
+```text
 cctv_server/
 ├── cmd/
 │   └── main.go              # Punto de entrada, rutas y CORS
@@ -560,7 +560,7 @@ v1.Use(middleware.AuthMiddleware(cfg.JWTSecret))
 
 ### 2.1 Estructura de Archivos
 
-```
+```text
 lib/
 ├── core/
 │   ├── config/
@@ -962,14 +962,14 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 
 ### 4.1 Seguridad
 
-| Práctica | Implementación |
-|----------|----------------|
-| **Passwords** | Siempre usar bcrypt con cost ≥10 |
-| **JWT Secret** | Mínimo 32 caracteres aleatorios |
+| Práctica             | Implementación                                    |
+| -------------------- | ------------------------------------------------- |
+| **Passwords**        | Siempre usar bcrypt con cost ≥10                  |
+| **JWT Secret**       | Mínimo 32 caracteres aleatorios                   |
 | **Token Expiration** | Access token: 15-60 min, Refresh token: 7-30 días |
-| **HTTPS** | Obligatorio en producción |
-| **Storage** | Usar flutter_secure_storage para tokens |
-| **Validación** | Validar todos los inputs con Gin bindings |
+| **HTTPS**            | Obligatorio en producción                         |
+| **Storage**          | Usar flutter_secure_storage para tokens           |
+| **Validación**       | Validar todos los inputs con Gin bindings         |
 
 ### 4.2 Manejo de Errores
 
@@ -1039,6 +1039,7 @@ Para implementar refresh tokens:
 ## Dependencias
 
 ### Backend (go.mod)
+
 ```go
 require (
     github.com/gin-gonic/gin v1.9.1
@@ -1049,6 +1050,7 @@ require (
 ```
 
 ### Frontend (pubspec.yaml)
+
 ```yaml
 dependencies:
   flutter_bloc: ^8.1.3

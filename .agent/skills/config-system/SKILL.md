@@ -6,7 +6,9 @@ description: Skill para implementar módulo de configuración general del sistem
 # Skill: config-system
 
 ## Propósito
+
 Este skill genera un módulo de **Configuración del Sistema** que permite:
+
 - Configuraciones globales (email, notificaciones, integraciones)
 - Settings por tenant
 - Variables de entorno en runtime
@@ -27,7 +29,7 @@ Este skill genera un módulo de **Configuración del Sistema** que permite:
 
 ## Estructura de Archivos a Crear
 
-```
+```text
 proyecto/
 ├── backend/
 │   ├── internal/
@@ -239,19 +241,19 @@ ORDER BY category;
 
 ## Paso 3: Handler Go (Backend)
 
-### Endpoints REST:
+### Endpoints REST
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | /settings | Obtener todos los settings |
-| GET | /settings/:key | Obtener setting específico |
-| PUT | /settings/:key | Actualizar setting |
-| GET | /settings/categories | Listar categorías |
-| GET | /settings/category/:name | Settings de una categoría |
-| POST | /settings | Crear setting (admin) |
-| DELETE | /settings/:key | Eliminar setting (admin) |
+| Método | Ruta                     | Descripción                 |
+|--------|--------------------------|-----------------------------|
+| GET    | /settings                | Obtener todos los settings  |
+| GET    | /settings/:key           | Obtener setting específico  |
+| PUT    | /settings/:key           | Actualizar setting          |
+| GET    | /settings/categories     | Listar categorías           |
+| GET    | /settings/category/:name | Settings de una categoría   |
+| POST   | /settings                | Crear setting (admin)       |
+| DELETE | /settings/:key           | Eliminar setting (admin)    |
 
-### Handler:
+### Handler
 
 ```go
 type SystemSettingsHandler struct {

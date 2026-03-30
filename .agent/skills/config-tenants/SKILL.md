@@ -6,28 +6,31 @@ description: Skill para implementar módulo de administración de Empresas/Inqui
 # Skill: config-tenants
 
 ## Propósito
+
 Este skill genera un módulo completo de administración de **Tenants (Empresas/Inquilinos)** para aplicaciones multi-tenant. Incluye CRUD completo, gestión de logos, activación/desactivación y estadísticas.
 
 ---
 
 ## Variantes Disponibles
 
-| Variante | Descripción |
-|----------|-------------|
-| **basic** | Solo CRUD de tenants |
-| **full** | CRUD + logos + colores + suscripciones + estadísticas |
+| Variante  | Descripción                                           |
+|-----------|-------------------------------------------------------|
+| **basic** | Solo CRUD de tenants                                  |
+| **full**  | CRUD + logos + colores + suscripciones + estadísticas |
 
 ---
 
 ## Prerrequisitos
 
 ### Backend (Go)
+
 - PostgreSQL con extensión UUID
 - Gin framework
 - sqlc para generación de código
 - pgxpool para conexión a BD
 
 ### Frontend (Flutter)
+
 - Dio para HTTP
 - Provider o Bloc para estado
 - file_picker para logos (variante full)
@@ -36,7 +39,7 @@ Este skill genera un módulo completo de administración de **Tenants (Empresas/
 
 ## Estructura de Archivos a Crear
 
-```
+```text
 proyecto/
 ├── backend/
 │   ├── internal/
@@ -224,20 +227,20 @@ DELETE FROM public.tenants WHERE id = $1;
 
 Ver template: `templates/backend/tenants_handler.go.tmpl`
 
-### Endpoints REST:
+### Endpoints REST
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | /tenants | Listar todos los tenants |
-| GET | /tenants/:id | Obtener tenant por ID |
-| POST | /tenants | Crear nuevo tenant |
-| PUT | /tenants/:id | Actualizar tenant |
-| PATCH | /tenants/:id/activate | Activar tenant |
-| PATCH | /tenants/:id/deactivate | Desactivar tenant |
-| POST | /tenants/:id/logo | Subir logo (variante full) |
-| GET | /tenants/stats | Estadísticas (variante full) |
+| Método | Ruta                    | Descripción                  |
+|--------|-------------------------|------------------------------|
+| GET    | /tenants                | Listar todos los tenants     |
+| GET    | /tenants/:id            | Obtener tenant por ID        |
+| POST   | /tenants                | Crear nuevo tenant           |
+| PUT    | /tenants/:id            | Actualizar tenant            |
+| PATCH  | /tenants/:id/activate   | Activar tenant               |
+| PATCH  | /tenants/:id/deactivate | Desactivar tenant            |
+| POST   | /tenants/:id/logo       | Subir logo (variante full)   |
+| GET    | /tenants/stats          | Estadísticas (variante full) |
 
-### Registro de Rutas:
+### Registro de Rutas
 
 ```go
 // En main.go
@@ -349,6 +352,7 @@ class Tenant {
 Ver template: `templates/frontend/tenant_datasource.dart.tmpl`
 
 Interface:
+
 - `getTeants({limit, offset})` → `List<Tenant>`
 - `getTenant(id)` → `Tenant`
 - `createTenant(request)` → `Tenant`
@@ -370,6 +374,7 @@ Ver template: `templates/frontend/tenant_service.dart.tmpl`
 Ver template: `templates/frontend/tenant_management_tab.dart.tmpl`
 
 Características:
+
 - Tabla paginada con tenants
 - Búsqueda por nombre/slug
 - Indicadores de estado (activo/inactivo)
@@ -390,13 +395,13 @@ Características:
 
 ## Opciones de Configuración
 
-| Opción | Default | Descripción |
-|--------|---------|-------------|
-| `ENABLE_DOMAINS` | false | Habilitar dominios personalizados |
-| `ENABLE_THEMES` | true | Permitir personalización de colores |
-| `ENABLE_SUBSCRIPTIONS` | false | Habilitar planes de suscripción |
-| `DEFAULT_MAX_USERS` | 10 | Límite default de usuarios |
-| `DEFAULT_MAX_CLIENTS` | 100 | Límite default de clientes |
+| Opción                 | Default | Descripción                         |
+|------------------------|---------|-------------------------------------|
+| `ENABLE_DOMAINS`       | false   | Habilitar dominios personalizados   |
+| `ENABLE_THEMES`        | true    | Permitir personalización de colores |
+| `ENABLE_SUBSCRIPTIONS` | false   | Habilitar planes de suscripción     |
+| `DEFAULT_MAX_USERS`    | 10      | Límite default de usuarios          |
+| `DEFAULT_MAX_CLIENTS`  | 100     | Límite default de clientes          |
 
 ---
 

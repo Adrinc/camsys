@@ -2,7 +2,8 @@
 
 ## Resumen Ejecutivo
 
-El sistema **NO** está utilizando colecciones de PocketBase para almacenar las URLs de imágenes. En su lugar:
+El sistema **NO** está utilizando colecciones de PocketBase para almacenar
+las URLs de imágenes. En su lugar:
 
 - ✅ Las URLs se almacenan directamente en **PostgreSQL**
 - ✅ Los archivos físicos se almacenan en **PocketBase**
@@ -15,20 +16,24 @@ El sistema **NO** está utilizando colecciones de PocketBase para almacenar las 
 ### 1. Almacenamiento de URLs
 
 #### **Avatares de Usuarios**
+
 - **Tabla**: `auth.users`
 - **Campo**: `avatar_url` (TEXT, nullable)
 - **Ubicación**: PostgreSQL
 - **Ejemplo de valor**:
-  ```
+
+  ```text
   http://127.0.0.1:8090/api/files/COLLECTION_ID/RECORD_ID/filename.png
   ```
 
 #### **Logos de Tenants**
+
 - **Tabla**: `public.tenants`
 - **Campo**: `logo_url` (TEXT, nullable)
 - **Ubicación**: PostgreSQL
 - **Ejemplo de valor**:
-  ```
+
+  ```text
   http://127.0.0.1:8090/api/files/COLLECTION_ID/RECORD_ID/logo.png
   ```
 
@@ -38,7 +43,7 @@ El sistema **NO** está utilizando colecciones de PocketBase para almacenar las 
 
 #### **Avatar de Usuario** (`POST /api/v1/users/{id}/profile-image`)
 
-```
+```text
 ┌─────────────┐
 │   Flutter   │
 │   Frontend  │
@@ -107,7 +112,7 @@ El sistema **NO** está utilizando colecciones de PocketBase para almacenar las 
 
 #### **Logo de Tenant** (`POST /api/v1/tenants/{id}/logo`)
 
-```
+```text
 ┌─────────────┐
 │   Flutter   │
 │   Frontend  │
@@ -179,7 +184,7 @@ El sistema **NO** está utilizando colecciones de PocketBase para almacenar las 
 
 #### **Al hacer Login** (`POST /api/v1/auth/login`)
 
-```
+```text
 ┌─────────────┐
 │   Flutter   │
 │   Frontend  │
@@ -242,6 +247,7 @@ El sistema **NO** está utilizando colecciones de PocketBase para almacenar las 
 ### Colección: `users_avatars`
 
 **Campos almacenados** (según `pocketbase_client.go`):
+
 - `id` - ID del registro (UUID generado por PocketBase)
 - `File` - Nombre del archivo físico
 - `user_id` - ID del usuario (metadata)
@@ -252,6 +258,7 @@ El sistema **NO** está utilizando colecciones de PocketBase para almacenar las 
 - `updated` - Timestamp de actualización
 
 **Búsqueda**:
+
 ```go
 filter := fmt.Sprintf("user_id='%s'", userID)
 ```
@@ -259,6 +266,7 @@ filter := fmt.Sprintf("user_id='%s'", userID)
 ### Colección: `tenant_logos`
 
 **Campos almacenados**:
+
 - `id` - ID del registro (UUID generado por PocketBase)
 - `File` - Nombre del archivo físico
 - `tenant_id` - ID del tenant (metadata)
@@ -267,6 +275,7 @@ filter := fmt.Sprintf("user_id='%s'", userID)
 - `updated` - Timestamp de actualización
 
 **Búsqueda**:
+
 ```go
 filter := fmt.Sprintf("tenant_id='%s'", tenantID)
 ```
@@ -275,18 +284,21 @@ filter := fmt.Sprintf("tenant_id='%s'", tenantID)
 
 ## 🎯 Construcción de URLs
 
-### En `pocketbase_client.go` (línea 230):
+### En `pocketbase_client.go` (línea 230)
 
 ```go
-pocketbaseResp.URL = p.baseURL + "/api/files/" + collectionId + "/" + pocketbaseResp.ID + "/" + fileName
+pocketbaseResp.URL = p.baseURL + "/api/files/" + collectionId +
+    "/" + pocketbaseResp.ID + "/" + fileName
 ```
 
 **Ejemplo de URL generada**:
-```
+
+```text
 http://127.0.0.1:8090/api/files/abc123xyz/record-uuid-here/avatar_1234.png
 ```
 
 Donde:
+
 - `baseURL` = `http://127.0.0.1:8090` (de `.env`)
 - `collectionId` = ID de la colección en PocketBase
 - `pocketbaseResp.ID` = ID del registro
@@ -305,19 +317,22 @@ Image.network('http://127.0.0.1:8090/api/files/...')
 ```
 
 El navegador hace una solicitud **cross-origin** porque:
+
 - **Origen de Flutter Web**: `http://localhost:XXXX`
 - **Origen de PocketBase**: `http://127.0.0.1:8090`
 
-Aunque ambos están en localhost, el navegador los considera **orígenes diferentes** por:
+Aunque ambos están en localhost, el navegador los considera
+**orígenes diferentes** por:
+
 1. Hostname diferente (`localhost` vs `127.0.0.1`)
 2. Puerto diferente
 
 ### Error en Consola del Navegador
 
-```
-Access to image at 'http://127.0.0.1:8090/api/files/...' from origin 'http://localhost:XXXX' 
-has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the 
-requested resource.
+```text
+Access to image at 'http://127.0.0.1:8090/api/files/...' from origin
+'http://localhost:XXXX' has been blocked by CORS policy: No
+'Access-Control-Allow-Origin' header is present on the requested resource.
 ```
 
 ---
@@ -330,10 +345,12 @@ requested resource.
 2. Login: `admin@symtickets.com` / `symtickets2026`
 3. Settings → Application → CORS
 4. Agregar orígenes permitidos:
-   ```
+
+   ```text
    http://localhost:*
    http://127.0.0.1:*
    ```
+
 5. Guardar y reiniciar PocketBase
 
 ### Solución 2: Proxy de Imágenes en Go Backend
@@ -360,6 +377,7 @@ func (h *StorageHandler) ProxyImage(c *gin.Context) {
 ```
 
 Luego en Flutter:
+
 ```dart
 Image.network(
   '${AppConfig.baseUrl}/images/proxy?url=${Uri.encodeComponent(logoUrl)}'
@@ -368,7 +386,8 @@ Image.network(
 
 ### Solución 3: Cambiar baseURL en PocketBase Client
 
-Modificar el backend Go para que las URLs generadas apunten al mismo origen que Flutter Web:
+Modificar el backend Go para que las URLs generadas apunten al mismo
+origen que Flutter Web:
 
 ```go
 // En lugar de usar http://127.0.0.1:8090
@@ -381,7 +400,7 @@ Pero esto requiere que PocketBase también escuche en `localhost` y no solo en `
 
 ## 📊 Verificación del Estado Actual
 
-### 1. Verificar que las URLs están en PostgreSQL:
+### 1. Verificar que las URLs están en PostgreSQL
 
 ```sql
 -- Avatares de usuarios
@@ -395,7 +414,7 @@ FROM public.tenants
 WHERE logo_url IS NOT NULL;
 ```
 
-### 2. Verificar registros en PocketBase:
+### 2. Verificar registros en PocketBase
 
 ```bash
 # Listar avatares
@@ -407,7 +426,7 @@ curl -H "Authorization: Bearer TOKEN" \
   http://127.0.0.1:8090/api/collections/tenant_logos/records
 ```
 
-### 3. Verificar acceso directo a imagen:
+### 3. Verificar acceso directo a imagen
 
 ```bash
 # Copiar una URL de logo_url o avatar_url y probarla
@@ -418,7 +437,8 @@ curl -I http://127.0.0.1:8090/api/files/COLLECTION_ID/RECORD_ID/filename.png
 
 ## 🎓 Conclusiones
 
-1. ✅ **La arquitectura es correcta**: PostgreSQL almacena las URLs, PocketBase almacena los archivos
+1. ✅ **La arquitectura es correcta**: PostgreSQL almacena las URLs, PocketBase
+   almacena los archivos
 2. ✅ **El backend Go funciona correctamente**: Sube archivos y actualiza URLs
 3. ❌ **El problema es CORS**: Flutter Web no puede cargar imágenes de PocketBase
 4. ✅ **La solución es simple**: Configurar CORS en PocketBase o implementar un proxy

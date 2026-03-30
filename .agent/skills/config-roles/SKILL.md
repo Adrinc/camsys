@@ -6,28 +6,31 @@ description: Skill para implementar módulo de administración de Roles del sist
 # Skill: config-roles
 
 ## Propósito
+
 Este skill genera un módulo completo de administración de **Roles** para control de acceso basado en roles (RBAC). Incluye CRUD de roles, asignación de permisos y roles del sistema.
 
 ---
 
 ## Variantes Disponibles
 
-| Variante | Descripción |
-|----------|-------------|
-| **basic** | Solo CRUD de roles simple |
-| **full** | CRUD + permisos + roles del sistema + herencia |
+| Variante  | Descripción                                    |
+|-----------|------------------------------------------------|
+| **basic** | Solo CRUD de roles simple                      |
+| **full**  | CRUD + permisos + roles del sistema + herencia |
 
 ---
 
 ## Prerrequisitos
 
 ### Backend (Go)
+
 - PostgreSQL con extensión UUID
 - Gin framework
 - sqlc para generación de código
 - Sistema de autenticación funcionando
 
 ### Frontend (Flutter)
+
 - Dio para HTTP
 - Provider o Bloc para estado
 
@@ -35,7 +38,7 @@ Este skill genera un módulo completo de administración de **Roles** para contr
 
 ## Estructura de Archivos a Crear
 
-```
+```text
 proyecto/
 ├── backend/
 │   ├── internal/
@@ -251,23 +254,23 @@ ORDER BY user_count DESC;
 
 ## Paso 3: Handler Go (Backend)
 
-### Endpoints REST:
+### Endpoints REST
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | /roles | Listar todos los roles |
-| GET | /roles/:id | Obtener rol por ID |
-| POST | /roles | Crear nuevo rol |
-| PUT | /roles/:id | Actualizar rol |
-| DELETE | /roles/:id | Eliminar rol |
-| GET | /roles/:id/permissions | Obtener permisos del rol |
-| POST | /roles/:id/permissions | Asignar permiso |
-| DELETE | /roles/:id/permissions/:permId | Remover permiso |
-| PUT | /roles/:id/permissions | Sincronizar permisos |
-| GET | /permissions | Listar todos los permisos |
-| POST | /permissions | Crear permiso |
+| Método | Ruta                           | Descripción                 |
+|--------|--------------------------------|-----------------------------|
+| GET    | /roles                         | Listar todos los roles      |
+| GET    | /roles/:id                     | Obtener rol por ID          |
+| POST   | /roles                         | Crear nuevo rol             |
+| PUT    | /roles/:id                     | Actualizar rol              |
+| DELETE | /roles/:id                     | Eliminar rol                |
+| GET    | /roles/:id/permissions         | Obtener permisos del rol    |
+| POST   | /roles/:id/permissions         | Asignar permiso             |
+| DELETE | /roles/:id/permissions/:permId | Remover permiso             |
+| PUT    | /roles/:id/permissions         | Sincronizar permisos        |
+| GET    | /permissions                   | Listar todos los permisos   |
+| POST   | /permissions                   | Crear permiso               |
 
-### Registro de Rutas:
+### Registro de Rutas
 
 ```go
 roleHandler := handlers.NewRoleHandler(db, queries)
@@ -381,7 +384,8 @@ class Permission {
 
 ## Paso 6: Widget de Gestión Flutter
 
-### Características:
+### Características
+
 - Lista de roles con badges de sistema
 - Contador de usuarios y permisos por rol
 - Dialogo de edición con:
@@ -435,7 +439,7 @@ roles.POST("", RequirePermission("roles:create"), roleHandler.CreateRole)
 
 ## Formato de Permisos Recomendado
 
-```
+```text
 modulo:accion[:scope]
 
 Ejemplos:

@@ -15,23 +15,25 @@ Este Skill proporciona instrucciones completas para implementar un módulo de ad
 
 ## Variantes Disponibles
 
-| Variante | Descripción | Uso Recomendado |
-|----------|-------------|-----------------|
-| **basic** | Solo CRUD de usuarios | Apps simples, MVPs |
-| **roles** | CRUD + Gestión de roles | Apps empresariales |
-| **full** | Completo con avatares y multi-tenant | SaaS, aplicaciones complejas |
+| Variante  | Descripción                          | Uso Recomendado              |
+| --------- | ------------------------------------ | ---------------------------- |
+| **basic** | Solo CRUD de usuarios                | Apps simples, MVPs           |
+| **roles** | CRUD + Gestión de roles              | Apps empresariales           |
+| **full**  | Completo con avatares y multi-tenant | SaaS, aplicaciones complejas |
 
 ---
 
 ## Prerrequisitos
 
 ### Backend
+
 - Go 1.21+
 - PostgreSQL 14+
 - [sqlc](https://sqlc.dev/) instalado
 - Framework Gin configurado
 
 ### Frontend
+
 - Flutter 3.x+
 - Paquetes: `dio`, `provider` o `flutter_bloc`, `data_table_2`
 
@@ -652,6 +654,7 @@ users.DELETE("/:id/roles/:roleId", userHandler.RemoveRole)
 ## Variante: full
 
 Esta variante extiende `roles` añadiendo:
+
 - Subida de avatares con storage abstracto
 - Soporte multi-tenant configurable
 
@@ -883,6 +886,7 @@ LIMIT $2 OFFSET $3;
 ## Archivos de Referencia
 
 Para ejemplos completos, consultar los templates en:
+
 - `templates/backend/` - Código Go completo
 - `templates/frontend/` - Widgets Flutter completos
 - `examples/` - Proyectos de ejemplo funcionales

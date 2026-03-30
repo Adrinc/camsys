@@ -6,7 +6,9 @@ description: Skill para implementar sistema de menús dinámicos y templates de 
 # Skill: config-menus
 
 ## Propósito
+
 Este skill genera un módulo completo de **Menús Dinámicos** con soporte para:
+
 - Menús jerárquicos almacenados en BD
 - Templates de menú asignables a tenants
 - Filtrado por permisos de usuario
@@ -17,16 +19,16 @@ Este skill genera un módulo completo de **Menús Dinámicos** con soporte para:
 
 ## Variantes Disponibles
 
-| Variante | Descripción |
-|----------|-------------|
-| **basic** | Menú dinámico simple desde BD |
-| **full** | Templates de menú + asignación a tenants + administración visual |
+| Variante  | Descripción                                                      |
+|-----------|------------------------------------------------------------------|
+| **basic** | Menú dinámico simple desde BD                                    |
+| **full**  | Templates de menú + asignación a tenants + administración visual |
 
 ---
 
 ## Estructura de Archivos a Crear
 
-```
+```text
 proyecto/
 ├── backend/
 │   ├── internal/
@@ -285,31 +287,31 @@ WHERE id = $1;
 
 ## Paso 3: Handler Go (Backend)
 
-### Endpoints REST:
+### Endpoints REST
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| **Menú del Usuario** | | |
-| GET | /menu | Obtener menú dinámico del usuario |
-| **Administración de Items** | | |
-| GET | /menu/items | Listar todos los items |
-| GET | /menu/items/:id | Obtener item por ID |
-| POST | /menu/items | Crear item |
-| PUT | /menu/items/:id | Actualizar item |
-| PATCH | /menu/items/:id/toggle | Activar/desactivar |
-| DELETE | /menu/items/:id | Eliminar item |
-| PUT | /menu/items/reorder | Reordenar items |
-| **Templates (Variante full)** | | |
-| GET | /menu/templates | Listar templates |
-| POST | /menu/templates | Crear template |
-| PUT | /menu/templates/:id | Actualizar template |
-| DELETE | /menu/templates/:id | Eliminar template |
-| GET | /menu/templates/:id/items | Items del template |
-| PUT | /menu/templates/:id/items | Sincronizar items del template |
-| GET | /menu/templates/:id/tenants | Tenants con este template |
-| POST | /menu/templates/:id/tenants | Asignar template a tenants |
+| Método                        | Ruta                        | Descripción                        |
+|-------------------------------|-----------------------------|------------------------------------|
+| **Menú del Usuario**          |                             |                                    |
+| GET                           | /menu                       | Obtener menú dinámico del usuario  |
+| **Administración de Items**   |                             |                                    |
+| GET                           | /menu/items                 | Listar todos los items             |
+| GET                           | /menu/items/:id             | Obtener item por ID                |
+| POST                          | /menu/items                 | Crear item                         |
+| PUT                           | /menu/items/:id             | Actualizar item                    |
+| PATCH                         | /menu/items/:id/toggle      | Activar/desactivar                 |
+| DELETE                        | /menu/items/:id             | Eliminar item                      |
+| PUT                           | /menu/items/reorder         | Reordenar items                    |
+| **Templates (Variante full)** |                             |                                    |
+| GET                           | /menu/templates             | Listar templates                   |
+| POST                          | /menu/templates             | Crear template                     |
+| PUT                           | /menu/templates/:id         | Actualizar template                |
+| DELETE                        | /menu/templates/:id         | Eliminar template                  |
+| GET                           | /menu/templates/:id/items   | Items del template                 |
+| PUT                           | /menu/templates/:id/items   | Sincronizar items del template     |
+| GET                           | /menu/templates/:id/tenants | Tenants con este template          |
+| POST                          | /menu/templates/:id/tenants | Asignar template a tenants         |
 
-### Estructura de Respuesta del Menú:
+### Estructura de Respuesta del Menú
 
 ```go
 type MenuResponse struct {
@@ -327,7 +329,7 @@ type MenuItem struct {
 }
 ```
 
-### Lógica de Construcción del Menú:
+### Lógica de Construcción del Menú
 
 ```go
 func (h *MenuHandler) GetMenu(c *gin.Context) {
@@ -540,7 +542,8 @@ class MenuProvider extends ChangeNotifier {
 
 ## Paso 6: Widget de Administración
 
-### Características:
+### Características
+
 - **Vista de árbol** con drag & drop para reordenar
 - **Editor de item** con:
   - Selector de padre (jerarquía)

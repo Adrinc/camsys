@@ -6,6 +6,7 @@ description: Skill para implementar módulo de administración de Permisos granu
 # Skill: config-permissions
 
 ## Propósito
+
 Este skill genera un módulo de administración de **Permisos granulares** para control de acceso avanzado. Complementa a `config-roles` con gestión detallada de permisos por módulo.
 
 ---
@@ -13,6 +14,7 @@ Este skill genera un módulo de administración de **Permisos granulares** para 
 ## Cuándo Usar Este Skill
 
 Usa este skill cuando necesites:
+
 - Crear/eliminar permisos dinámicamente
 - UI dedicada para gestión de permisos
 - Permisos por módulo con agrupación visual
@@ -24,7 +26,7 @@ Usa este skill cuando necesites:
 
 ## Estructura de Archivos a Crear
 
-```
+```text
 proyecto/
 ├── backend/
 │   ├── internal/
@@ -215,20 +217,20 @@ ORDER BY count DESC;
 
 ## Paso 3: Handler Go (Backend)
 
-### Endpoints REST:
+### Endpoints REST
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | /permissions | Listar todos los permisos |
-| GET | /permissions/grouped | Permisos agrupados por módulo |
-| GET | /permissions/modules | Listar módulos |
-| GET | /permissions/:id | Obtener permiso por ID |
-| POST | /permissions | Crear nuevo permiso |
-| PUT | /permissions/:id | Actualizar permiso |
-| DELETE | /permissions/:id | Eliminar permiso |
-| GET | /permissions/search | Buscar permisos |
+| Método | Ruta                  | Descripción                   |
+|--------|-----------------------|-------------------------------|
+| GET    | /permissions          | Listar todos los permisos     |
+| GET    | /permissions/grouped  | Permisos agrupados por módulo |
+| GET    | /permissions/modules  | Listar módulos                |
+| GET    | /permissions/:id      | Obtener permiso por ID        |
+| POST   | /permissions          | Crear nuevo permiso           |
+| PUT    | /permissions/:id      | Actualizar permiso            |
+| DELETE | /permissions/:id      | Eliminar permiso              |
+| GET    | /permissions/search   | Buscar permisos               |
 
-### Código del Handler:
+### Código del Handler
 
 ```go
 type PermissionsHandler struct {
@@ -462,7 +464,8 @@ class PermissionModule {
 
 ## Paso 6: Widget de Gestión Flutter
 
-### Características:
+### Características
+
 - Vista en acordeón por módulo
 - Chips de acciones con colores
 - Badges de "Sistema" para permisos no eliminables
@@ -478,7 +481,7 @@ class PermissionModule {
 
 ## Convención de Códigos de Permiso
 
-```
+```text
 {módulo}:{acción}[:{scope}]
 
 Módulos: users, roles, tenants, settings, dashboard, reports, etc.

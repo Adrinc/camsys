@@ -1,6 +1,7 @@
 # SymTickets CCTV - Frontend Web
 
-Panel administrativo web para el sistema de gestión de pólizas CCTV desarrollado en Flutter.
+Panel administrativo web para el sistema de gestión de pólizas CCTV
+desarrollado en Flutter.
 
 ## Características
 
@@ -15,7 +16,7 @@ Panel administrativo web para el sistema de gestión de pólizas CCTV desarrolla
 
 ## Estructura del Proyecto
 
-```
+```text
 lib/
 ├── core/                    # Funcionalidades core
 │   ├── auth/               # Estado de autenticación
@@ -74,24 +75,28 @@ El proyecto sigue la arquitectura Clean Architecture con:
 ## Módulos Principales
 
 ### Autenticación
+
 - Login con JWT
 - Gestión de tokens
 - Refresh token automático
 - **Soporte multi-tenant**: Usuario puede pertenecer a múltiples compañías
 
 ### Multi-Tenant
+
 - **TenantProvider**: Gestiona la compañía actual
 - **CompanySelector**: Widget para cambiar de compañía
 - **ApiClient**: Incluye automáticamente `X-Company-ID` en todas las peticiones
 - **Aislamiento de datos**: Todos los datos se filtran por `company_id`
 
 ### Menú Dinámico
+
 - Carga desde API
 - Jerarquía de módulos
 - Permisos por módulo
 - **Filtrado por compañía actual**
 
-### Configuración
+### Módulo de Configuración
+
 - Gestión de usuarios
 - Roles y permisos
 - Temas del sistema
