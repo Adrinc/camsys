@@ -435,13 +435,6 @@ func anthropicMaxTokens(config database.IntelligenceModelConfig) *int32 {
 	return &value
 }
 
-func valueOrDefaultFloat64(value *float64, fallback float64) float64 {
-	if value == nil {
-		return fallback
-	}
-	return *value
-}
-
 func numericOrDefaultFloat64(value pgtype.Numeric, fallback float64) float64 {
 	if !value.Valid {
 		return fallback
