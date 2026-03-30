@@ -145,6 +145,23 @@ volumes:
   pgadmin_data:
     driver: local
 
+  # ============================================
+  # Frontend - Next.js
+  # ============================================
+  frontend:
+    build:
+      context: ./webcctv-next
+      dockerfile: Dockerfile
+    container_name: symtickets-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://backend:8080/api/v1
+      - NEXT_PUBLIC_APP_NAME=SymTickets CCTV
+      - NEXT_PUBLIC_DEFAULT_LOCALE=es
+    networks:
+      - symtickets-network
+
 networks:
   symtickets-network:
     driver: bridge
