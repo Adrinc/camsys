@@ -80,19 +80,27 @@ El proyecto está dividido en tres componentes principales:
 ### Instalación con Docker (Recomendado)
 
 ```bash
-# Clonar repositorio
-git clone <repository-url>
-cd symticketscctv
+# Infraestructura aislada de symticketscctv
+docker compose up -d postgres valkey nats minio pgadmin backend
 
-# Setup inicial (configura .env, construye imágenes, inicia servicios)
-./scripts/setup.sh
+# Verificar estado
+docker compose ps
 
-# Verificar que todo esté funcionando
-./scripts/health-check.sh
-
-# Ver logs
-docker-compose logs -f backend
+# Ver logs del backend Go
+docker compose logs -f backend
 ```
+
+Puertos Docker recomendados para evitar conflictos con otros proyectos:
+
+- Backend Go: `8087`
+- PostgreSQL: `5437`
+- Valkey: `6387`
+- NATS: `4227`
+- NATS Monitor: `8227`
+- MinIO API: `9007`
+- MinIO Console: `9008`
+- PgAdmin: `5057`
+- Next.js web opcional: `3017` con `docker compose --profile frontend up -d frontend`
 
 ### Arranque Local Rápido del Backend
 

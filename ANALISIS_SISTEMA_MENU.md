@@ -3,16 +3,20 @@
 ## 🔍 Situación Actual
 
 ### Endpoint Existente
+
 - **GET /api/v1/menu** - Obtiene menú dinámico basado en permisos
 
 ### Problema Identificado
+
 ❌ **El menú está hardcodeado en Go** (`menu.go`)
 ❌ **No hay tabla en la base de datos** para gestionar items del menú
 ❌ **No se pueden agregar/editar/eliminar opciones** sin modificar código
 ❌ **No es multi-tenant** (todos los tenants tienen el mismo menú)
 
 ### Código Actual
+
 El menú se construye en la función `buildMenu()` con lógica hardcodeada:
+
 ```go
 if permissions["tickets.read"] || permissions["tickets.write"] {
     menu = append(menu, MenuItem{
@@ -32,7 +36,8 @@ if permissions["tickets.read"] || permissions["tickets.write"] {
 
 Crear tabla `auth.menu_items` para gestionar el menú dinámicamente.
 
-#### Ventajas
+#### Ventajas Opción 1
+
 ✅ Totalmente dinámico y configurable
 ✅ Multi-tenant (cada tenant puede personalizar su menú)
 ✅ CRUD completo vía API
@@ -84,6 +89,7 @@ CREATE TABLE auth.menu_items (
 #### Endpoints Propuestos
 
 **CRUD Completo:**
+
 1. `GET /api/v1/menu` - Obtener menú del usuario (existente, mejorado)
 2. `GET /api/v1/menu/items` - Listar todos los items (admin)
 3. `GET /api/v1/menu/items/:id` - Obtener item específico
@@ -99,12 +105,14 @@ CREATE TABLE auth.menu_items (
 
 Mantener menú base en código + permitir personalización por tenant.
 
-#### Ventajas
+#### Ventajas Opción 2
+
 ✅ Menú base garantizado
 ✅ Personalización opcional
 ✅ Más simple de implementar
 
-#### Desventajas
+#### Desventajas Opción 2
+
 ❌ Menos flexible
 ❌ Requiere código para cambios al menú base
 
@@ -112,9 +120,12 @@ Mantener menú base en código + permitir personalización por tenant.
 
 ## 🎯 Recomendación
 
-**Implementar Opción 1: Sistema de Menú Persistente**
+### Decisión Recomendada
 
-### Razones:
+Implementar Opción 1: Sistema de Menú Persistente
+
+### Razones
+
 1. **Escalabilidad**: Cada tenant puede tener su propio menú
 2. **Flexibilidad**: Agregar/quitar opciones sin desplegar código
 3. **Multi-idioma**: Fácil agregar traducciones
@@ -126,28 +137,32 @@ Mantener menú base en código + permitir personalización por tenant.
 ## 📋 Plan de Implementación
 
 ### Fase 1: Migración y Queries (30 min)
+
 - [ ] Crear migración `000012_create_menu_items_table.up.sql`
 - [ ] Crear seed con menú por defecto
 - [ ] Crear queries SQL en `menu.sql`
 - [ ] Ejecutar `sqlc generate`
 
 ### Fase 2: DTOs y Handlers (45 min)
+
 - [ ] Agregar DTOs para CRUD de menú
 - [ ] Crear/actualizar `MenuHandler` con nuevos endpoints
 - [ ] Modificar `GetMenu()` para leer de BD
 
 ### Fase 3: Rutas y Testing (15 min)
+
 - [ ] Registrar nuevas rutas en `main.go`
 - [ ] Actualizar Swagger
 - [ ] Probar endpoints
 
-**Tiempo total estimado: 1.5 horas**
+Tiempo total estimado: 1.5 horas
 
 ---
 
 ## 🔄 Migración de Datos
 
 Al implementar, se debe:
+
 1. Crear tabla `auth.menu_items`
 2. Insertar menú actual como seed
 3. Modificar `GetMenu()` para leer de BD
@@ -183,6 +198,7 @@ VALUES (NULL, 'users', 'Usuarios', 'people', '/admin/users',
 ¿Quieres que proceda con la **Opción 1** (Sistema de Menú Persistente)?
 
 Si es así, implementaré:
+
 1. ✅ Migración de tabla
 2. ✅ Queries SQL
 3. ✅ Endpoints CRUD

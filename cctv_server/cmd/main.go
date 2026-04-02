@@ -112,6 +112,7 @@ func main() {
 	{
 		public.POST("/auth/register", authHandler.Register)
 		public.POST("/auth/login", authHandler.Login)
+		public.POST("/auth/logout", authHandler.Logout)
 
 		// Storage público para avatars y logos.
 		storageHandlerPublic := handlers.NewStorageHandler(dbPool, queries, minioService)
@@ -124,7 +125,6 @@ func main() {
 	v1.Use(middleware.TenantMiddleware())
 	{
 		// Auth endpoints (protegidos)
-		v1.POST("/auth/logout", authHandler.Logout)
 		v1.GET("/auth/me", authHandler.Me)
 
 		// User endpoints
@@ -289,6 +289,10 @@ func main() {
 		inventoryHandler := handlers.NewInventoryHandler(dbPool, queries, catalogEmbeddingService)
 		inventory := v1.Group("/inventory")
 		{
+			inventory.GET("/floor-plans/sites", inventoryHandler.ListFloorPlanSites)
+			inventory.GET("/floor-plans/site/:siteId", inventoryHandler.GetFloorPlanBySite)
+			inventory.PUT("/floor-plans/site/:siteId", inventoryHandler.SaveFloorPlanBySite)
+
 			// NVR Servers
 			inventory.GET("/nvrs", inventoryHandler.ListNvrServers)
 			inventory.GET("/nvrs/stats", inventoryHandler.GetNvrServerStats)

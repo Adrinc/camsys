@@ -1,11 +1,4 @@
-# docker-compose.yml
-# Stack local para desarrollo de SyMTickets CCTV
-# Servicios: PostgreSQL + Valkey + NATS + MinIO + PgAdmin
-
 services:
-  # ============================================
-  # Base de Datos - PostgreSQL 16 + pgvector
-  # ============================================
   postgres:
     build:
       context: .
@@ -18,7 +11,7 @@ services:
       POSTGRES_DB: ${DATABASE_NAME:-symtickets}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=es_ES.UTF-8"
     ports:
-      - "${DATABASE_PORT:-5433}:5432"
+      - "${DATABASE_PORT:-5437}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -29,9 +22,6 @@ services:
     networks:
       - symtickets-network
 
-  # ============================================
-  # Migraciones (golang-migrate)
-  # ============================================
   migrate:
     image: migrate/migrate:latest
     container_name: symtickets-migrate
@@ -40,7 +30,7 @@ services:
       - "-database=postgresql://${DATABASE_USER:-postgres}:${DATABASE_PASSWORD:-joselo1341}@postgres:5432/${DATABASE_NAME:-symtickets}?sslmode=disable"
       - "up"
     volumes:
-      - ./migrations:/migrations
+      - ./cctv_server/internal/database/migrations:/migrations
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,14 +39,11 @@ services:
     profiles:
       - tools
 
-  # ============================================
-  # Caché - Valkey (Open-Source Redis Alternative)
-  # ============================================
   valkey:
-    image: eqalpha/keydb:latest  # Valkey compatible image
+    image: eqalpha/keydb:latest
     container_name: symtickets-valkey
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${REDIS_PORT:-6387}:6379"
     volumes:
       - valkey_data:/data
     command: keydb-server --save 60 1000
@@ -67,33 +54,19 @@ services:
       retries: 5
     networks:
       - symtickets-network
-    # Alternativa: si prefieres Redis oficial, descomentar:
-    # image: redis:7-alpine
-    # command: redis-server --appendonly yes
 
-  # ============================================
-  # Messaging & Pub/Sub - NATS Jetstream
-  # ============================================
   nats:
     image: nats:latest
     container_name: symtickets-nats
     ports:
-      - "${NATS_CLIENT_PORT:-4222}:4222"
-      - "${NATS_MONITOR_PORT:-8222}:8222"
+      - "${NATS_CLIENT_PORT:-4227}:4222"
+      - "${NATS_MONITOR_PORT:-8227}:8222"
     command: ["-js", "-sd", "/data"]
     volumes:
       - nats_data:/data
-    healthcheck:
-      test: ["CMD", "nats", "sub", "-s", "nats://localhost:4222", "healthcheck"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     networks:
       - symtickets-network
 
-  # ============================================
-  # Object Storage - MinIO
-  # ============================================
   minio:
     image: minio/minio:latest
     container_name: symtickets-minio
@@ -102,21 +75,13 @@ services:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
     ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${MINIO_API_PORT:-9007}:9000"
+      - "${MINIO_CONSOLE_PORT:-9008}:9001"
     volumes:
       - minio_data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     networks:
       - symtickets-network
 
-  # ============================================
-  # PgAdmin - Interfaz PostgreSQL (Opcional)
-  # ============================================
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: symtickets-pgadmin
@@ -124,14 +89,76 @@ services:
       PGADMIN_DEFAULT_EMAIL: admin@symtickets.local
       PGADMIN_DEFAULT_PASSWORD: admin
     ports:
-      - "${PGADMIN_PORT:-5050}:80"
+      - "${PGADMIN_PORT:-5057}:80"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
-    networks:
-      - symtickets-network
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - symtickets-network
+
+  backend:
+    build:
+      context: ./cctv_server
+      dockerfile: ../docker/backend/Dockerfile
+    image: symtickets-backend-local:dev
+    container_name: symtickets-backend
+    environment:
+      DATABASE_URL: postgres://${DATABASE_USER:-postgres}:${DATABASE_PASSWORD:-joselo1341}@postgres:5432/${DATABASE_NAME:-symtickets}?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-change-this-secret-in-production}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      SERVER_PORT: 8080
+      SERVER_ENV: ${SERVER_ENV:-development}
+      MINIO_BASE_URL: http://minio:9000
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-symtickets}
+      MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
+      REDIS_HOST: valkey
+      REDIS_PORT: 6379
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    ports:
+      - "${BACKEND_PORT:-8087}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+      nats:
+        condition: service_started
+      minio:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - symtickets-network
+
+  frontend:
+    build:
+      context: ./webcctv-next
+      dockerfile: Dockerfile
+    container_name: symtickets-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-8087}/api/v1
+      NEXT_PUBLIC_APP_NAME: SymTickets CCTV
+      NEXT_PUBLIC_DEFAULT_LOCALE: es
+    ports:
+      - "${NEXTJS_PORT:-3017}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - symtickets-network
+    profiles:
+      - frontend
 
 volumes:
   postgres_data:
@@ -145,52 +172,6 @@ volumes:
   pgadmin_data:
     driver: local
 
-  # ============================================
-  # Frontend - Next.js
-  # ============================================
-  frontend:
-    build:
-      context: ./webcctv-next
-      dockerfile: Dockerfile
-    container_name: symtickets-frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://backend:8080/api/v1
-      - NEXT_PUBLIC_APP_NAME=SymTickets CCTV
-      - NEXT_PUBLIC_DEFAULT_LOCALE=es
-    networks:
-      - symtickets-network
-
 networks:
   symtickets-network:
     driver: bridge
-
-# ============================================
-# INSTRUCCIONES DE USO
-# ============================================
-#
-# 1. Iniciar todos los servicios:
-#    docker-compose up -d
-#
-# 2. Verificar estado:
-#    docker-compose ps
-#
-# 3. Ver logs:
-#    docker-compose logs -f
-#
-# 4. Acceder a servicios:
-#    - PostgreSQL: localhost:${DATABASE_PORT:-5433} (psql -U ${DATABASE_USER:-postgres} -h localhost -p ${DATABASE_PORT:-5433} -d ${DATABASE_NAME:-symtickets})
-#    - Valkey: localhost:${REDIS_PORT:-6379}
-#    - NATS: localhost:${NATS_CLIENT_PORT:-4222}
-#    - MinIO API: http://localhost:${MINIO_API_PORT:-9000}
-#    - MinIO Console: http://localhost:${MINIO_CONSOLE_PORT:-9001}
-#    - PgAdmin: http://localhost:${PGADMIN_PORT:-5050} (admin@symtickets.local / admin)
-#
-# 5. Detener servicios:
-#    docker-compose down
-#
-# 6. Limpiar volúmenes:
-#    docker-compose down -v
-#
-# ============================================

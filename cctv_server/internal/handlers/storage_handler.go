@@ -144,6 +144,9 @@ func (h *StorageHandler) UploadFile(c *gin.Context) {
 	}
 
 	storageURL := buildAbsoluteURL(c, fmt.Sprintf("/api/v1/storage/files/%s/content", pgUUIDToString(dbFile.ID)))
+	if isPublicCategory(categoryPtr) {
+		storageURL = buildAbsoluteURL(c, fmt.Sprintf("/api/v1/storage/public/%s", pgUUIDToString(dbFile.ID)))
+	}
 	dbFile.StorageUrl = &storageURL
 
 	// Parse metadata back
@@ -315,7 +318,7 @@ func (h *StorageHandler) ServePublicFile(c *gin.Context) {
 		return
 	}
 
-	if file.Category == nil || (*file.Category != "user_avatar" && *file.Category != "tenant_logo") {
+	if !isPublicCategory(file.Category) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "file is not public"})
 		return
 	}
@@ -376,8 +379,22 @@ func publicModuleForCategory(category *string) string {
 		return "users_avatar"
 	case "tenant_logo":
 		return "tenant_logo"
+	case "floor_plan_background":
+		return "storage"
 	default:
 		return "storage"
+	}
+}
+
+func isPublicCategory(category *string) bool {
+	if category == nil {
+		return false
+	}
+	switch *category {
+	case "user_avatar", "tenant_logo", "floor_plan_background":
+		return true
+	default:
+		return false
 	}
 }
 
